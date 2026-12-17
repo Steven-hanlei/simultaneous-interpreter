@@ -172,7 +172,16 @@ function init() {
   }
   pipeline.on('service', (s) => updateService(s));
   pipeline.on('metrics', (m) => broadcast('metrics', m));
-  llm = new Minutes.LlmClient({ getConfig: () => S().minutes, getKey: () => settings.getSecret('llmKey'), net });
+  llm = new Minutes.LlmClient({
+    getConfig: () => S().minutes, getKey: () => settings.getSecret('llmKey'), net, logger,
+    // 额度用完 / 未开通时自动换模型：记录并提示
+    onSwitch: (from, to, failed) => {
+      const why = failed.find((f) => f.model === from);
+      const note = `${from}${why ? (why.why === 'quota' ? ' 额度已用完' : why.why === 'balance' ? ' 账户余额不足' : ' 不可用') : ' 不可用'}，已自动换用 ${to}`;
+      logger.info('minutes', note);
+      if (minutes) { minutes.switchNote = note; minutes.emit(); }
+    },
+  });
   minutes = new Minutes.MinutesManager({
     store, llm, getSettings: S, hasKey: () => !!settings.getSecret('llmKey'), logger, saveDir: store.recordsDir,
     onUpdate: (st) => { if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('minutes:update', st); },
@@ -525,11 +534,17 @@ function setupIpc() {
   });
   ipcMain.handle('minutes:test', async () => {
     try {
-      const t0 = Date.now();
-      const out = await llm.chat([{ role: 'user', content: '请只回复“连接正常”四个字。' }], { maxTokens: 20 });
+      if (!settings.getSecret('llmKey')) return { ok: false, text: '尚未配置纪要服务的 API Key' };
+      const list = await llm.testAll();
+      if (!list.length) return { ok: false, text: '尚未填写模型 ID' };
       minutes.settingsChanged();
-      return { ok: true, text: `连接正常（${Date.now() - t0} ms）：${out.slice(0, 30)}` };
+      const okCount = list.filter((r) => r.ok).length;
+      const text = list.map((r) => (r.ok ? `${r.model} 正常（${r.ms} ms）` : `${r.model} ${r.why}`)).join('；');
+      return { ok: okCount > 0, text: okCount ? `${okCount}/${list.length} 个模型可用：${text}` : text, list };
     } catch (err) { return { ok: false, ...Minutes.friendlyError(err) }; }
+  });
+  ipcMain.handle('minutes:listModels', async () => {
+    try { return { ok: true, list: await llm.listModels() }; } catch (err) { return { ok: false, text: Minutes.friendlyError(err).text }; }
   });
 
   ipcMain.handle('displays:list', () => {
@@ -623,6 +638,7 @@ app.whenReady().then(() => {
   if (process.env.MI_TRAY) require('./dev-demo').trayCheck({ store, mainWin });
   if (process.env.MI_CLEARMIN) require('./dev-demo').clearMinCheck({ store, mainWin });
   if (process.env.MI_PERSIST) require('./dev-demo').persistCheck({ store, mainWin });
+  if (process.env.MI_SETSHOT) require('./dev-demo').settingsMinutesShot({ store, mainWin });
   if (process.env.MI_DUAL) require('./dev-demo').dualCheck({ store, mainWin });
 });
 

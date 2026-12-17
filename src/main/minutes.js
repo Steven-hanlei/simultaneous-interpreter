@@ -93,18 +93,102 @@ function systemPrompt(lang) {
 - ……`;
 }
 
+/** “模型 ID”一栏可以填多个（每行一个，或用逗号分隔），按顺序使用 */
+function parseModels(v) {
+  const list = (Array.isArray(v) ? v : String(v || '').split(/[\n,，;；]+/)).map((x) => String(x).trim()).filter(Boolean);
+  return [...new Set(list)];
+}
+
+/** 方舟等服务的错误：额度用完 / 模型未开通 → 换下一个模型；限流、过载等临时错误不换 */
+function modelUnavailable(status, code, msg) {
+  const t = `${code || ''} ${msg || ''}`;
+  if (/QuotaExceeded|SetLimitExceeded|AccountQuotaExceeded|FreeTrialExhausted|free (trial )?quota|quota (has been )?(exhausted|exceeded)|exhausted its|inference limit|额度.*(用完|耗尽|已消耗)/i.test(t)) return 'quota';
+  if (/AccountOverdue|InsufficientBalance|Arrears|余额不足|欠费/i.test(t)) return 'balance';
+  if (status === 404 || /InvalidEndpointOrModel|ModelNotOpen|NotOpen|ModelNotFound|model.*(not ?found|does not exist|not (been )?activated|not open)|未开通/i.test(t)) return 'notOpen';
+  return '';
+}
+const UNAVAILABLE_TEXT = { quota: '额度已用完', balance: '账户余额不足', notOpen: '不存在或未开通' };
+const SKIP_MS = { quota: 6 * 3600e3, balance: 30 * 60e3, notOpen: 30 * 60e3 };
+
 class LlmClient {
-  constructor({ getConfig, getKey, net }) {
+  constructor({ getConfig, getKey, net, logger, onSwitch }) {
     this.getConfig = getConfig; this.getKey = getKey; this.net = net;
+    this.logger = logger; this.onSwitch = onSwitch;
+    this.skip = new Map(); // 模型 → { until, why }
+    this.lastModel = '';
+  }
+
+  models() { return parseModels(this.getConfig().model); }
+
+  /** 依次尝试各个模型：额度用完或未开通时自动换下一个 */
+  async chat(messages, opts = {}) {
+    const list = this.models();
+    if (!list.length) { const e = new Error('尚未填写纪要模型 ID：请在“设置 › 会议纪要”中填写。'); e.status = 400; e.friendly = true; throw e; }
+    const now = Date.now();
+    // 先用可用的模型；都被跳过时再全部试一遍（额度可能已恢复）
+    const usable = list.filter((m) => !(this.skip.get(m) && this.skip.get(m).until > now));
+    const order = usable.length ? usable : list;
+    const failed = [];
+    for (const model of order) {
+      try {
+        const out = await this.chatWith(model, messages, opts);
+        const from = failed.length ? failed[failed.length - 1].model : this.lastModel;
+        if (from && from !== model && this.onSwitch) this.onSwitch(from, model, failed);
+        this.skip.delete(model);
+        this.lastModel = model;
+        return out;
+      } catch (e) {
+        if (!e.unavailable) throw e;
+        this.skip.set(model, { until: Date.now() + SKIP_MS[e.unavailable], why: e.unavailable });
+        failed.push({ model, why: e.unavailable });
+        if (this.logger) this.logger.warn('minutes', `纪要模型 ${model} ${UNAVAILABLE_TEXT[e.unavailable]}，${order.indexOf(model) < order.length - 1 ? '自动换下一个模型' : '没有可换的模型了'}`);
+      }
+    }
+    const detail = failed.map((f) => `${f.model} ${UNAVAILABLE_TEXT[f.why]}`).join('；');
+    const e = new Error(`纪要模型都不可用：${detail}。请在火山方舟“开通管理”中开通其他模型，并把模型 ID 加到“设置 › 会议纪要 › 模型 ID”（每行一个，按顺序使用）。`);
+    e.status = 429; e.friendly = true; e.allUnavailable = true; throw e;
+  }
+
+  /** 逐个测试已填写的模型 */
+  async testAll() {
+    const out = [];
+    for (const model of this.models()) {
+      const t0 = Date.now();
+      try {
+        const text = await this.chatWith(model, [{ role: 'user', content: '请只回复“连接正常”四个字。' }], { maxTokens: 20 });
+        this.skip.delete(model);
+        out.push({ model, ok: true, ms: Date.now() - t0, text: text.slice(0, 20) });
+      } catch (e) {
+        if (e.unavailable) this.skip.set(model, { until: Date.now() + SKIP_MS[e.unavailable], why: e.unavailable });
+        out.push({ model, ok: false, why: e.unavailable ? UNAVAILABLE_TEXT[e.unavailable] : friendlyError(e).text });
+      }
+    }
+    return out;
+  }
+
+  /** 读取服务上的模型列表（OpenAI 兼容的 GET /models；不支持时返回 null） */
+  async listModels() {
+    const key = this.getKey();
+    if (!key) { const e = new Error('请先填写并保存 API Key'); e.friendly = true; throw e; }
+    const base = String(this.getConfig().baseUrl || ARK_BASE).replace(/\/+$/, '');
+    const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 15000);
+    try {
+      const res = await this.net.fetch(`${base}/models`, { headers: { Authorization: `Bearer ${key}` }, signal: ac.signal });
+      if (!res.ok) return null;
+      const j = await res.json().catch(() => null);
+      const data = j && (j.data || j.models || j.Items || (j.Result && j.Result.Items));
+      if (!Array.isArray(data)) return null;
+      return data.map((m) => (typeof m === 'string' ? m : m.id || m.ID || m.Name || m.name)).filter(Boolean);
+    } catch (_) { return null; } finally { clearTimeout(t); }
   }
 
   /** 流式调用 OpenAI 兼容的 chat/completions；onDelta 收到增量文本 */
-  async chat(messages, { onDelta, signal, maxTokens = 4096 } = {}) {
+  async chatWith(model, messages, { onDelta, signal, maxTokens = 4096 } = {}) {
     const cfg = this.getConfig();
     const key = this.getKey();
     if (!key) { const e = new Error('尚未配置纪要服务的 API Key'); e.status = 401; throw e; }
     const base = String(cfg.baseUrl || ARK_BASE).replace(/\/+$/, '');
-    const body = { model: cfg.model, messages, stream: true, temperature: 0.2, max_tokens: maxTokens };
+    const body = { model, messages, stream: true, temperature: 0.2, max_tokens: maxTokens };
     if (/volces\.com|volcengine/.test(base)) body.thinking = { type: 'disabled' }; // 方舟：关闭深度思考，加快生成
     const ac = new AbortController();
     if (signal) signal.addEventListener('abort', () => ac.abort(), { once: true });
@@ -126,10 +210,11 @@ class LlmClient {
     if (!res.ok) {
       clearTimeout(idle);
       const raw = await res.text().catch(() => '');
-      let msg = raw.slice(0, 300);
-      try { const j = JSON.parse(raw); msg = (j.error && (j.error.message || j.error.code)) || msg; } catch (_) { /* ignore */ }
-      if (res.status === 404 || /model.*(not ?found|does not exist)|InvalidEndpointOrModel/i.test(msg)) {
-        const e = new Error(`模型不存在或未开通：${cfg.model}。请在“设置 › 会议纪要”中填写已开通的模型 ID（或推理接入点 ID）。`); e.status = 400; e.friendly = true; throw e;
+      let msg = raw.slice(0, 300); let code = '';
+      try { const j = JSON.parse(raw); code = (j.error && j.error.code) || ''; msg = (j.error && (j.error.message || j.error.code)) || msg; } catch (_) { /* ignore */ }
+      const why = modelUnavailable(res.status, code, msg);
+      if (why) {
+        const e = new Error(`纪要模型 ${model} ${UNAVAILABLE_TEXT[why]}`); e.status = res.status; e.unavailable = why; e.friendly = true; throw e;
       }
       const e = new Error(msg || res.statusText); e.status = res.status; throw e;
     }
@@ -159,7 +244,10 @@ class LlmClient {
           const data = line.slice(5).trim();
           if (data === '[DONE]') continue;
           let j; try { j = JSON.parse(data); } catch (_) { continue; }
-          if (j.error) { const e = new Error(j.error.message || '纪要服务返回错误'); e.status = 500; throw e; }
+          if (j.error) {
+            const why = !text && modelUnavailable(0, j.error.code, j.error.message);
+            const e = new Error(why ? `纪要模型 ${model} ${UNAVAILABLE_TEXT[why]}` : j.error.message || '纪要服务返回错误'); e.status = 500; if (why) { e.unavailable = why; e.friendly = true; } throw e;
+          }
           const d = j.choices && j.choices[0] && j.choices[0].delta;
           if (d && d.content) { text += d.content; if (onDelta) onDelta(d.content, text); }
         }
@@ -267,6 +355,7 @@ class MinutesManager {
       nextAt: this.running && cfg.auto !== false ? this.nextAt : 0,
       sentences: entries.length, info: meetingInfo(entries), result: this.result,
       upToDate: this.lastSig === this.sig(entries), cleared: !!this.since,
+      model: this.llm.lastModel || parseModels(cfg.model)[0] || '', switchNote: this.switchNote || '',
     };
   }
 
@@ -332,7 +421,7 @@ class MinutesManager {
         rest = entries.slice(this.covered);
       }
       const markdown = await writeMinutes({ info, notes: this.notes, lines: transcriptLines(rest), llm: this.llm, lang, signal: ac.signal, final });
-      this.result = { markdown, info, model: this.cfg().model, lang, createdAt: Date.now(), final };
+      this.result = { markdown, info, model: this.llm.lastModel || parseModels(this.cfg().model)[0] || '', lang, createdAt: Date.now(), final };
       this.lastSig = this.sig(entries);
       this.lastAt = Date.now();
       if (final && this.saveDir) saveCopy(this.saveDir, this.result);
@@ -343,7 +432,7 @@ class MinutesManager {
         this.error = f.text;
         this.logger.warn('minutes', `纪要更新失败：${f.text}`, err && err.message);
         // 鉴权 / 模型错误：暂停自动更新，避免反复失败；修改设置或点击“立即更新”后恢复
-        if (err && (err.friendly || err.status === 401 || err.status === 403 || err.status === 400)) this.blocked = true;
+        if (err && (err.friendly || err.allUnavailable || err.status === 401 || err.status === 403 || err.status === 400)) this.blocked = true;
       }
     } finally {
       if (this.ac === ac) this.ac = null;
@@ -518,4 +607,4 @@ function friendlyError(e) {
   return { text: info.text };
 }
 
-module.exports = { generateMinutes, MinutesManager, writeMinutes, LlmClient, toTxt, toDocx, meetingEntries, meetingInfo, transcriptLines, chunk, systemPrompt, saveCopy, friendlyError, tidy, ARK_BASE };
+module.exports = { parseModels, modelUnavailable, generateMinutes, MinutesManager, writeMinutes, LlmClient, toTxt, toDocx, meetingEntries, meetingInfo, transcriptLines, chunk, systemPrompt, saveCopy, friendlyError, tidy, ARK_BASE };

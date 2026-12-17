@@ -4,6 +4,13 @@
   'use strict';
 
   const EN_EXACT = {
+    '获取可用模型': 'Get available models',
+    '正在读取可用模型…': 'Reading available models…',
+    '可以填多个模型：第一个额度用完或未开通时，会自动换用下一个，不会中断纪要。': 'You can enter several models: if the first runs out of quota or is not activated, the next one is used automatically, so minutes keep going.',
+    '该服务不支持自动读取模型列表。请在火山方舟“开通管理”中点击模型名称，复制模型 ID（如 doubao-seed-2-1-lite-260915），每行填一个。': 'This service does not support reading the model list. In Volcengine Ark “Model activation”, click a model name and copy its model ID (e.g. doubao-seed-2-1-lite-260915); enter one per line.',
+    '尚未填写模型 ID': 'No model ID entered',
+    '尚未填写纪要模型 ID：请在“设置 › 会议纪要”中填写。': 'No minutes model ID: enter one in “Settings › Minutes”.',
+    '每行一个，按顺序使用，例如：\ndoubao-seed-2-1-lite-260915\n（也可以填推理接入点 ID ep-…）': 'One per line, used in order, e.g.:\ndoubao-seed-2-1-lite-260915\n(an endpoint ID ep-… also works)',
     '清空纪要': 'Clear minutes',
     '清空当前会议纪要，之后只总结新的发言（翻译记录不受影响）': 'Clear the current minutes; only new speech will be summarized (the transcript is not affected)',
     '清空当前会议纪要？之后只总结清空之后的发言。（翻译记录和已保存的纪要文件不受影响）': 'Clear the current minutes? Only speech after this point will be summarized. (The transcript and saved minutes files are not affected.)',
@@ -255,6 +262,16 @@
 
   /* 带变量的句子：正则 → 英文模板。{n} 会再次翻译捕获内容，{n!} 原样保留 */
   const EN_PATTERNS = [
+    [/^(\d+)\/(\d+) 个模型可用：(.+)$/, (m, tr) => `${m[1]}/${m[2]} models available: ${m[3].split('；').map(tr).join('; ')}`],
+    [/^(\S+) 正常（(\d+) ms）$/, '{1!} OK ({2!} ms)'],
+    [/^(?:纪要模型 )?(\S+) 额度已用完$/, '{1!}: quota used up'],
+    [/^(?:纪要模型 )?(\S+) 不存在或未开通$/, '{1!}: not found or not activated'],
+    [/^(?:纪要模型 )?(\S+) 账户余额不足$/, '{1!}: insufficient account balance'],
+    [/^(\S+) (额度已用完|账户余额不足|不可用)，已自动换用 (\S+)$/, (m) => `${m[1]} ${{ 额度已用完: 'is out of quota', 账户余额不足: 'has insufficient balance', 不可用: 'is unavailable' }[m[2]]}; switched to ${m[3]} automatically`],
+    [/^模型：(.+)$/, 'Model: {1!}'],
+    [/^(.+) · 模型：(\S+)$/, (m, tr) => `${tr(m[1])} · Model: ${m[2]}`],
+    [/^纪要模型都不可用：(.+?)。请在火山方舟“开通管理”中开通其他模型，并把模型 ID 加到“设置 › 会议纪要 › 模型 ID”（每行一个，按顺序使用）。$/, (m, tr) => `No minutes model is available: ${m[1].split('；').map(tr).join('; ')}. Activate another model in Volcengine Ark “Model activation” and add its model ID in “Settings › Minutes › Model ID” (one per line, used in order).`],
+    [/^读到 (\d+) 个模型，点击即可加入（按加入顺序使用）：$/, 'Found {1!} models. Click to add (used in the order added):'],
     [/^会议同传 v(.+)$/, 'Meeting Interpreter v{1!}'],
     [/^版本 v(.+)$/, 'Version v{1!}'],
     [/^(.+)已切换为：(.+)$/, '{1} switched to: {2}'],

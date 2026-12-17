@@ -175,3 +175,70 @@ test('清空纪要：丢弃当前纪要，之后只总结清空之后的发言�
   assert.ok(sent.includes('清空后的新发言0'), '包含清空之后的发言');
   m.dispose();
 });
+
+// ---------- 多个纪要模型：额度用完自动换下一个 ----------
+function fakeNet(behavior) {
+  const calls = [];
+  const mkRes = (status, obj) => ({
+    ok: status < 300, status, statusText: String(status),
+    headers: { get: () => 'application/json' },
+    text: async () => JSON.stringify(obj), json: async () => obj,
+  });
+  return {
+    calls,
+    fetch: async (url, opts) => {
+      const body = opts && opts.body ? JSON.parse(opts.body) : null;
+      calls.push(body ? body.model : url);
+      const r = behavior(body ? body.model : null, url);
+      return mkRes(r.status, r.body);
+    },
+  };
+}
+const okBody = (t) => ({ choices: [{ message: { content: t } }] });
+const errBody = (code, message) => ({ error: { code, message } });
+
+test('纪要模型：第一个额度用完（QuotaExceeded）自动换下一个，并记住跳过', async () => {
+  const { LlmClient } = require('../src/main/minutes');
+  const net = fakeNet((m) => (m === 'doubao-a' ? { status: 429, body: errBody('QuotaExceeded', 'Your account has exhausted its free trial quota for the [doubao-a] model.') } : { status: 200, body: okBody('来自 ' + m) }));
+  const switches = [];
+  const c = new LlmClient({ getConfig: () => ({ model: 'doubao-a\nglm-b\nkimi-c', baseUrl: 'https://ark.cn-beijing.volces.com/api/v3' }), getKey: () => 'k', net, onSwitch: (a, b) => switches.push([a, b]) });
+  c.lastModel = 'doubao-a';
+  assert.strictEqual(await c.chat([{ role: 'user', content: 'hi' }]), '来自 glm-b');
+  assert.deepStrictEqual(net.calls, ['doubao-a', 'glm-b']);
+  assert.deepStrictEqual(switches, [['doubao-a', 'glm-b']]);
+  assert.strictEqual(c.lastModel, 'glm-b');
+  net.calls.length = 0;
+  await c.chat([{ role: 'user', content: 'hi' }]);
+  assert.deepStrictEqual(net.calls, ['glm-b'], '额度用完的模型暂时跳过，不再反复请求');
+});
+
+test('纪要模型：安心体验模式（SetLimitExceeded）、未开通（404）都会换；限流（RequestBurstTooFast）不换', async () => {
+  const { LlmClient, modelUnavailable } = require('../src/main/minutes');
+  assert.strictEqual(modelUnavailable(429, 'SetLimitExceeded', 'reached the set inference limit'), 'quota');
+  assert.strictEqual(modelUnavailable(429, 'AccountQuotaExceeded', 'You have exceeded the weekly usage quota.'), 'quota');
+  assert.strictEqual(modelUnavailable(404, 'InvalidEndpointOrModel.NotFound', 'The model or endpoint does not exist'), 'notOpen');
+  assert.strictEqual(modelUnavailable(403, 'AccountOverdueError', 'overdue'), 'balance');
+  assert.strictEqual(modelUnavailable(429, 'RequestBurstTooFast', 'too fast'), '');
+  assert.strictEqual(modelUnavailable(429, 'ServerOverloaded', 'overload'), '');
+  const net = fakeNet((m) => (m === 'a' ? { status: 429, body: errBody('RequestBurstTooFast', 'too fast') } : { status: 200, body: okBody('b') }));
+  const c = new LlmClient({ getConfig: () => ({ model: 'a\nb' }), getKey: () => 'k', net });
+  await assert.rejects(() => c.chat([{ role: 'user', content: 'hi' }]), (e) => e.status === 429 && !e.allUnavailable);
+  assert.deepStrictEqual(net.calls, ['a'], '临时限流不换模型，交给原有的重试');
+});
+
+test('纪要模型：全部不可用时给出清楚的提示；逐个测试；读取模型列表', async () => {
+  const { LlmClient, parseModels } = require('../src/main/minutes');
+  assert.deepStrictEqual(parseModels(' a ，b\n\nc;a '), ['a', 'b', 'c']);
+  const net = fakeNet((m, url) => {
+    if (/\/models$/.test(url)) return { status: 200, body: { data: [{ id: 'doubao-seed-2-1-lite-260915' }, { id: 'glm-x' }] } };
+    if (m === 'a') return { status: 429, body: errBody('SetLimitExceeded', 'reached the set inference limit') };
+    if (m === 'b') return { status: 404, body: errBody('InvalidEndpointOrModel.NotFound', 'does not exist') };
+    return { status: 200, body: okBody('连接正常') };
+  });
+  const c = new LlmClient({ getConfig: () => ({ model: 'a,b' }), getKey: () => 'k', net });
+  await assert.rejects(() => c.chat([{ role: 'user', content: 'hi' }]), (e) => e.allUnavailable && /a 额度已用完；b 不存在或未开通/.test(e.message));
+  const c2 = new LlmClient({ getConfig: () => ({ model: 'a\nc' }), getKey: () => 'k', net });
+  const r = await c2.testAll();
+  assert.deepStrictEqual(r.map((x) => [x.model, x.ok]), [['a', false], ['c', true]]);
+  assert.deepStrictEqual(await c2.listModels(), ['doubao-seed-2-1-lite-260915', 'glm-x']);
+});

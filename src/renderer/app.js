@@ -667,6 +667,7 @@
     if (st.running && st.auto) parts.push(st.nextAt ? `每 ${st.interval} 秒自动更新 · ${sec(st.nextAt - Date.now())} 秒后检查` : `每 ${st.interval} 秒自动更新`);
     else if (!st.auto) parts.push('自动更新已关闭（可点击“立即更新”）');
     if (st.result && !st.upToDate && !st.running) parts.push('有新发言未纳入，可点击“立即更新”');
+    if (st.model) parts.push(`模型：${st.model}`);
     return [parts.join(' · '), ''];
   }
   function renderMinutes(force) {
@@ -701,6 +702,7 @@
     for (const b of $$('.tab')) b.onclick = () => switchTab(b.dataset.tab);
     api.on.minutesUpdate((st) => {
       const changed = st.result && (!minState || !minState.result || minState.result.createdAt !== st.result.createdAt);
+      if (st.switchNote && (!minState || minState.switchNote !== st.switchNote)) toast(st.switchNote, 6000);
       minState = st;
       if (changed && activeTab !== 'minutes') $('#tabMinDot').hidden = false;
       renderMinutes();
@@ -791,7 +793,7 @@
     $('#setMinInterval').value = m.intervalSec || 45;
     $('#setMinProvider').value = m.provider || 'ark';
     $('#setMinBase').value = m.baseUrl || '';
-    $('#setMinModel').value = m.model || '';
+    $('#setMinModel').value = String(m.model || '').split(/[\n,，;；]+/).map((x) => x.trim()).filter(Boolean).join('\n');
     $('#setMinLang').value = m.lang || 'zh';
     $('#setMinKey').value = '';
     $('#rowMinBase').hidden = (m.provider || 'ark') === 'ark';
@@ -866,7 +868,28 @@
       patch({ minutes: p });
     };
     $('#setMinBase').onchange = (e) => patch({ minutes: { baseUrl: e.target.value.trim() } });
-    $('#setMinModel').onchange = (e) => patch({ minutes: { model: e.target.value.trim() } });
+    $('#setMinModel').onchange = (e) => patch({ minutes: { model: e.target.value.split(/[\n,，;；]+/).map((x) => x.trim()).filter(Boolean).join('\n') } });
+    $('#btnListModels').onclick = async () => {
+      const box = $('#modelList'); box.hidden = false; box.textContent = '正在读取可用模型…';
+      const r = await api.minutesListModels();
+      box.textContent = '';
+      if (!r.ok || !r.list || !r.list.length) {
+        box.textContent = r.ok ? '该服务不支持自动读取模型列表。请在火山方舟“开通管理”中点击模型名称，复制模型 ID（如 doubao-seed-2-1-lite-260915），每行填一个。' : r.text;
+        return;
+      }
+      const have = new Set($('#setMinModel').value.split('\n').map((x) => x.trim()));
+      const tip = document.createElement('div'); tip.textContent = `读到 ${r.list.length} 个模型，点击即可加入（按加入顺序使用）：`; box.appendChild(tip);
+      for (const id of r.list) {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = id; b.dataset.noi18n = '';
+        if (have.has(id)) b.classList.add('on');
+        b.onclick = () => {
+          const ta = $('#setMinModel'); const cur = ta.value.split('\n').map((x) => x.trim()).filter(Boolean);
+          if (!cur.includes(id)) { cur.push(id); ta.value = cur.join('\n'); ta.dispatchEvent(new Event('change')); }
+          b.classList.add('on');
+        };
+        box.appendChild(b);
+      }
+    };
     $('#setMinLang').onchange = (e) => patch({ minutes: { lang: e.target.value } });
     $('#btnSaveMinKey').onclick = async () => {
       const k = $('#setMinKey').value.trim();

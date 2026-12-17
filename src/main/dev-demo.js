@@ -326,3 +326,24 @@ function persistCheck({ mainWin }) {
   });
 }
 module.exports.persistCheck = persistCheck;
+
+/* MI_SETSHOT=1：设置 › 会议纪要 截图（含“获取可用模型”） */
+function settingsMinutesShot({ mainWin }) {
+  mainWin.webContents.once('did-finish-load', async () => {
+    const js = (c) => mainWin.webContents.executeJavaScript(c);
+    await wait(1500);
+    await js("document.querySelector('#btnSettings').click()");
+    await wait(600);
+    await js("document.querySelector('#setMinModel').scrollIntoView({block:'center'}); document.querySelector('#btnListModels').click()");
+    await wait(1500);
+    await js("[...document.querySelectorAll('#modelList .chip')].find(b => /glm/.test(b.textContent)).click()");
+    await wait(500);
+    await js("document.querySelector('#btnTestMin').click()");
+    await wait(2500);
+    const img = await mainWin.webContents.capturePage();
+    require('fs').writeFileSync(require('path').join(process.env.MI_SHOT || '/tmp', `settings-min-${process.env.MI_LANG || ''}.png`), img.toPNG());
+    console.log('SETSHOT ' + JSON.stringify(await js("({models: document.querySelector('#setMinModel').value, hint: document.querySelector('#minHint').textContent})")));
+    require('electron').app.quit();
+  });
+}
+module.exports.settingsMinutesShot = settingsMinutesShot;

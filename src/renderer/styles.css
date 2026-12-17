@@ -251,3 +251,12 @@ body.compact #moreWrap { display: block; margin-left: auto; }
 .brand .name { white-space: nowrap; }
 body.ic-always .controls.always .lbl { display: none; }
 body.ic-always .controls.always .btn { padding: 6px 8px; }
+
+/* 纪要模型：多行输入 + 可点击加入的模型列表 */
+.field.top { align-items: flex-start; }
+#setMinModel { flex: 1; min-width: 0; font: 13px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; resize: vertical; color: inherit; }
+.model-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px 110px; font-size: 12px; color: var(--muted, #9aa3b2); }
+.model-list > div { width: 100%; }
+.model-list .chip { font: 12px ui-monospace, SFMono-Regular, Consolas, monospace; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line, #3a3f4b); background: transparent; color: inherit; cursor: pointer; }
+.model-list .chip.on { border-color: var(--accent, #2bb3a3); color: var(--accent, #2bb3a3); }
+.model-hint { margin-left: 110px; }

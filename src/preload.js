@@ -50,6 +50,7 @@ contextBridge.exposeInMainWorld('api', {
   minutesClear: () => ipcRenderer.invoke('minutes:clear'),
   minutesExport: (fmt, withTranscript) => ipcRenderer.invoke('minutes:export', fmt, withTranscript),
   minutesTest: () => ipcRenderer.invoke('minutes:test'),
+  minutesListModels: () => ipcRenderer.invoke('minutes:listModels'),
   on: {
     batch: listen('entries:batch'),
     reset: listen('entries:reset'),

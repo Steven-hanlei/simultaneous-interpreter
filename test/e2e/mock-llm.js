@@ -4,12 +4,14 @@ const http = require('http');
 let n = 0; let lastUser = '';
 http.createServer((req, res) => {
   if (req.url === '/last') { res.end(lastUser); return; }
+  if (req.method === 'GET' && /\/models$/.test(req.url)) { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ object: 'list', data: [{ id: 'doubao-seed-2-1-lite-260915' }, { id: 'glm-5-4-mock' }, { id: 'kimi-k3-1-pro-mock' }, { id: 'mock-model' }] })); return; }
   let body = '';
   req.on('data', (c) => { body += c; });
   req.on('end', () => {
     if (req.headers.authorization !== 'Bearer llm-test') { res.writeHead(401, { 'content-type': 'application/json' }); res.end('{"error":{"message":"invalid api key"}}'); return; }
     const j = JSON.parse(body);
     n++;
+    if (/^quota-/.test(j.model)) { res.writeHead(429, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: { code: 'QuotaExceeded', message: `Your account has exhausted its free trial quota for the [${j.model}] model.` } })); return; }
     const user = j.messages[j.messages.length - 1].content;
     lastUser = user;
     const lines = (user.match(/^\[\d\d:\d\d:\d\d\].*$/gm) || []);
