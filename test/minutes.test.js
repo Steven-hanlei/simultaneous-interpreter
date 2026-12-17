@@ -183,13 +183,14 @@ function fakeNet(behavior) {
     ok: status < 300, status, statusText: String(status),
     headers: { get: () => 'application/json' },
     text: async () => JSON.stringify(obj), json: async () => obj,
+    clone() { return this; },
   });
   return {
     calls,
     fetch: async (url, opts) => {
       const body = opts && opts.body ? JSON.parse(opts.body) : null;
       calls.push(body ? body.model : url);
-      const r = behavior(body ? body.model : null, url);
+      const r = behavior(body ? body.model : null, url, body);
       return mkRes(r.status, r.body);
     },
   };
@@ -241,4 +242,21 @@ test('纪要模型：全部不可用时给出清楚的提示；逐个测试；�
   const r = await c2.testAll();
   assert.deepStrictEqual(r.map((x) => [x.model, x.ok]), [['a', false], ['c', true]]);
   assert.deepStrictEqual(await c2.listModels(), ['doubao-seed-2-1-lite-260915', 'glm-x']);
+});
+
+test('纪要模型：不接受“关闭深度思考”参数的模型，去掉该参数自动重发', async () => {
+  const { LlmClient } = require('../src/main/minutes');
+  const net = fakeNet((m, url, body) => (body.thinking ? { status: 400, body: errBody('InvalidParameter', 'The parameter thinking.type specified in the request is not valid for model kimi') } : { status: 200, body: okBody('ok ' + m) }));
+  const c = new LlmClient({ getConfig: () => ({ model: 'kimi-k3-1-pro-261024', baseUrl: 'https://ark.cn-beijing.volces.com/api/v3' }), getKey: () => 'k', net });
+  assert.strictEqual(await c.chat([{ role: 'user', content: 'hi' }]), 'ok kimi-k3-1-pro-261024');
+  assert.strictEqual(net.calls.length, 2);
+});
+
+test('设置：旧版的单个默认纪要模型自动换成多模型列表，自己填的不动', () => {
+  const fs = require('fs'); const os = require('os'); const path = require('path');
+  const { SettingsStore, ARK_MODELS } = require('../src/main/settings');
+  const mk = (model) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'mi-set-')); fs.writeFileSync(path.join(d, 'settings.json'), JSON.stringify({ minutes: { model } })); return new SettingsStore(d, null, null).get().minutes.model; };
+  assert.strictEqual(mk('doubao-seed-2-1-lite-260915'), ARK_MODELS.join('\n'));
+  assert.strictEqual(mk('my-own-model'), 'my-own-model');
+  assert.ok(ARK_MODELS.includes('glm-5-4-261123') && ARK_MODELS.includes('kimi-k3-1-pro-261024') && ARK_MODELS.length === 10);
 });

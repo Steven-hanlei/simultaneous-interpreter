@@ -27,8 +27,23 @@ const DEFAULTS = {
   float: { bounds: null, fontSize: 28, opacity: 0.85 },
   windowBounds: null,
   privacyAcknowledged: false,
-  minutes: { auto: true, provider: 'ark', baseUrl: 'https://ark.cn-beijing.volces.com/api/v3', model: 'doubao-seed-2-1-lite-260915', lang: 'zh', includeTranscript: true, intervalSec: 45 },
+  // 纪要模型按顺序使用：前一个额度用完 / 未开通时自动换下一个（火山方舟各模型分别有免费额度）
+  minutes: { auto: true, provider: 'ark', baseUrl: 'https://ark.cn-beijing.volces.com/api/v3', model: '', lang: 'zh', includeTranscript: true, intervalSec: 45 },
 };
+const ARK_MODELS = [
+  'doubao-seed-2-2-turbo-261215',
+  'deepseek-v4-1-flash-261214',
+  'glm-5-4-261123',
+  'deepseek-v4-1-flash-economy-261214',
+  'deepseek-v4-flash-ga-260731',
+  'glm-5-3-flash-260828',
+  'coze-2-2-turbo-261215',
+  'deepseek-v4-pro-ga-260813',
+  'kimi-k3-1-pro-261024',
+  'doubao-seed-2-1-lite-260915',
+];
+DEFAULTS.minutes.model = ARK_MODELS.join('\n');
+const OLD_DEFAULT_MODELS = ['doubao-seed-1-6-251015', 'doubao-seed-2-1-lite-260915'];
 
 function deepMerge(base, over) {
   if (Array.isArray(base)) return Array.isArray(over) ? over : base;
@@ -60,7 +75,8 @@ class SettingsStore {
     try {
       const raw = JSON.parse(fs.readFileSync(this.file, 'utf8'));
       // 旧版本保存的默认纪要模型自动换成新默认值（用户自己填的模型不改）
-      if (raw.minutes && raw.minutes.model === 'doubao-seed-1-6-251015') raw.minutes.model = DEFAULTS.minutes.model;
+      // 旧版本只有一个默认模型：换成新的多模型列表（用户自己改过的不动）
+      if (raw.minutes && OLD_DEFAULT_MODELS.includes(String(raw.minutes.model || '').trim())) raw.minutes.model = DEFAULTS.minutes.model;
       return deepMerge(DEFAULTS, raw);
     } catch (_) {
       return JSON.parse(JSON.stringify(DEFAULTS));
@@ -145,4 +161,4 @@ class SettingsStore {
   }
 }
 
-module.exports = { SettingsStore, DEFAULTS };
+module.exports = { ARK_MODELS, SettingsStore, DEFAULTS };

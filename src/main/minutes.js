@@ -194,13 +194,19 @@ class LlmClient {
     if (signal) signal.addEventListener('abort', () => ac.abort(), { once: true });
     let idle = setTimeout(() => ac.abort(), 60000);
     let res;
+    const post = () => this.net.fetch(`${base}/chat/completions`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+      body: JSON.stringify(body),
+      signal: ac.signal,
+    });
     try {
-      res = await this.net.fetch(`${base}/chat/completions`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Accept: 'text/event-stream' },
-        body: JSON.stringify(body),
-        signal: ac.signal,
-      });
+      res = await post();
+      // 有的模型（如始终深度思考的模型）不接受“关闭深度思考”参数：去掉该参数重发一次
+      if (res.status === 400 && body.thinking) {
+        const raw = await res.clone().text().catch(() => '');
+        if (/thinking/i.test(raw)) { delete body.thinking; body.max_tokens = Math.max(maxTokens, 8192); res = await post(); }
+      }
     } catch (e) {
       clearTimeout(idle);
       if (signal && signal.aborted) { const c = new Error('已取消'); c.cancelled = true; throw c; }

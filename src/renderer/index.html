@@ -214,7 +214,7 @@
       <div class="field"><label>更新间隔</label><input type="number" id="setMinInterval" min="30" max="600" step="5" style="width:90px"> 秒（默认 45，最少 30）</div>
       <div class="field"><label>纪要服务</label><select id="setMinProvider"><option value="ark">火山方舟（豆包大模型）</option><option value="custom">其他 OpenAI 兼容服务</option></select></div>
       <div class="field" id="rowMinBase"><label>接口地址</label><input type="text" id="setMinBase" placeholder="https://…/v1"></div>
-      <div class="field top"><label>模型 ID</label><textarea id="setMinModel" rows="3" spellcheck="false" placeholder="每行一个，按顺序使用，例如：&#10;doubao-seed-2-1-lite-260915&#10;（也可以填推理接入点 ID ep-…）"></textarea><button type="button" class="btn" id="btnListModels">获取可用模型</button></div>
+      <div class="field top"><label>模型 ID</label><textarea id="setMinModel" rows="6" spellcheck="false" placeholder="每行一个，按顺序使用，例如：&#10;doubao-seed-2-1-lite-260915&#10;（也可以填推理接入点 ID ep-…）"></textarea><button type="button" class="btn" id="btnListModels">获取可用模型</button></div>
       <div class="hint model-hint">可以填多个模型：第一个额度用完或未开通时，会自动换用下一个，不会中断纪要。</div>
       <div class="model-list" id="modelList" hidden></div>
       <div class="field"><label>API Key</label><input type="password" id="setMinKey" placeholder="火山方舟 API Key" autocomplete="off"><button type="button" class="btn" id="btnSaveMinKey">保存</button><button type="button" class="btn" id="btnTestMin">测试</button></div>
