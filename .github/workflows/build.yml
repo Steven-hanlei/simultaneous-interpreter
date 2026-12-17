@@ -1,0 +1,73 @@
+name: 构建并发布安装包
+# 推送 v* 标签（如 git tag v1.3.0 && git push origin v1.3.0）后：
+# 自动打包 Windows / Mac，并发布到本仓库的 GitHub Releases；已安装的同声传译会检测到新版本并提示更新。
+
+permissions:
+  contents: write
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+          - os: macos-latest
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: 打包 Windows
+        if: runner.os == 'Windows'
+        run: npx electron-builder --win portable nsis --x64 --publish never
+      # Mac：配置了 Apple 开发者证书（CSC_LINK 等密钥）时正式签名；否则使用临时签名（ad-hoc），Intel 与 Apple Silicon 均可运行
+      - name: 打包 Mac
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+        run: |
+          if [ -n "$CSC_LINK" ]; then
+            npx electron-builder --mac --x64 --arm64 --publish never
+          else
+            CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac --x64 --arm64 --publish never -c.mac.identity=-
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ matrix.os }}
+          path: |
+            dist/*.exe
+            dist/*.dmg
+            dist/*.zip
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: 发布 GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          ls -la out
+          NOTES=CHANGELOG.md
+          [ -f "$NOTES" ] || { echo "同声传译 $TAG" > /tmp/notes.md; NOTES=/tmp/notes.md; }
+          gh release create "$TAG" out/* --title "同声传译 $TAG" --notes-file "$NOTES" || gh release upload "$TAG" out/* --clobber

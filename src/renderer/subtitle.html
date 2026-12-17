@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';">
+<title>字幕</title>
+<style>
+  :root { --fs: 30px; --font: -apple-system, "PingFang SC", "Hiragino Sans", "Microsoft YaHei UI", "Microsoft YaHei", "Malgun Gothic", "Noto Sans CJK SC", sans-serif; --self: #f2a93b; --peer: #4ea8ff; }
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: var(--font); color: #fff; }
+  [hidden] { display: none !important; }
+  body.float { background: transparent; }
+  body.projector { background: #000; }
+  .wrap { position: absolute; inset: 0; display: flex; flex-direction: column; container-type: size; }
+  /* 悬浮字幕的拖拽缩放手柄（透明窗口在 Windows 上无法用系统边框缩放） */
+  .grip { position: absolute; z-index: 5; -webkit-app-region: no-drag; }
+  body.projector .grip { display: none; }
+  .grip.n, .grip.s { left: 12px; right: 12px; height: 7px; cursor: ns-resize; }
+  .grip.n { top: 0; } .grip.s { bottom: 0; }
+  .grip.e, .grip.w { top: 12px; bottom: 12px; width: 7px; cursor: ew-resize; }
+  .grip.e { right: 0; } .grip.w { left: 0; }
+  .grip.ne, .grip.nw, .grip.se, .grip.sw { width: 14px; height: 14px; }
+  .grip.ne { top: 0; right: 0; cursor: nesw-resize; } .grip.sw { bottom: 0; left: 0; cursor: nesw-resize; }
+  .grip.nw { top: 0; left: 0; cursor: nwse-resize; } .grip.se { bottom: 0; right: 0; cursor: nwse-resize; }
+  .grip.se::after { content: ""; position: absolute; right: 4px; bottom: 4px; width: 7px; height: 7px; border-right: 2px solid rgba(255,255,255,.35); border-bottom: 2px solid rgba(255,255,255,.35); opacity: 0; transition: opacity .2s; }
+  .wrap:hover .grip.se::after { opacity: 1; }
+  body.float .wrap { background: rgba(10, 14, 20, var(--op, .85)); border-radius: 14px; -webkit-app-region: drag; }
+  .bar { display: flex; gap: 6px; justify-content: flex-end; padding: 4px 8px 0; opacity: 0; transition: opacity .2s; -webkit-app-region: no-drag; position: absolute; right: 0; top: 0; z-index: 2; }
+  .wrap:hover .bar, body.projector .bar { opacity: 1; }
+  /* 悬浮字幕：关闭按钮始终可见（鼠标不在窗口上时半透明），避免找不到关闭入口 */
+  body.float .bar { opacity: 1; }
+  body.float .bar button:not(#close) { opacity: 0; transition: opacity .2s; }
+  body.float .wrap:hover .bar button { opacity: 1; }
+  body.float #close { opacity: .55; }
+  body.float .wrap:hover #close, body.float #close:hover { opacity: 1; background: rgba(255,80,80,.55); }
+  body.projector .bar { opacity: 0; } body.projector .wrap:hover .bar { opacity: .8; }
+  .bar button { background: rgba(255,255,255,.12); color: #fff; border: 0; border-radius: 6px; padding: 3px 9px; cursor: pointer; font-size: 13px; }
+  .list { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; padding: 10px 22px 14px; }
+  body.projector .list { padding: 3vh 5vw; }
+  .entry { padding: 6px 0 8px; border-left: 5px solid var(--peer); padding-left: 14px; margin-top: 8px; }
+  .entry.ch-self { border-left-color: var(--self); }
+  .entry .meta { font-size: max(11px, calc(var(--fit) * .42)); color: #9fb0c3; display: flex; gap: 10px; }
+  .entry .who { font-weight: 700; }
+  .entry.ch-self .who { color: var(--self); } .entry.ch-peer .who { color: var(--peer); }
+  .entry .dir, .entry .flag { display: none; }
+  /* 字号随窗口自适应：不超过设定字号，也不超过窗口宽度/高度允许的大小，缩放窗口时只重排、不变形 */
+  body.float { --fit: max(14px, min(var(--fs), 6.5cqi, 26cqh)); }
+  body.projector { --fit: max(18px, min(var(--fs), 6cqi, 11cqh)); }
+  .entry .big { font-size: var(--fit); font-weight: 700; line-height: 1.35; text-shadow: 0 1px 3px rgba(0,0,0,.6); overflow-wrap: anywhere; line-break: strict; }
+  .entry .big.pending { color: #8696a8; font-weight: 400; }
+  .entry .small { font-size: max(12px, calc(var(--fit) * .6)); color: #c4cfdb; line-height: 1.4; margin-top: 2px; overflow-wrap: anywhere; line-break: strict; }
+  .entry .note { display: none; }
+  body.float .entry:not(:last-child) { opacity: .55; }
+  body.projector .entry:not(:last-child) { opacity: .7; }
+  .idle { color: #8696a8; font-size: max(12px, calc(var(--fit) * .55)); text-align: center; padding: 10px; }
+  body.float .list { padding: 10px clamp(12px, 3cqi, 22px) 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="grip n" data-edge="n"></div><div class="grip s" data-edge="s"></div>
+  <div class="grip e" data-edge="e"></div><div class="grip w" data-edge="w"></div>
+  <div class="grip ne" data-edge="ne"></div><div class="grip nw" data-edge="nw"></div>
+  <div class="grip se" data-edge="se"></div><div class="grip sw" data-edge="sw"></div>
+  <div class="bar">
+    <button id="down" title="缩小">A−</button><button id="up" title="放大">A＋</button>
+    <button id="fs" title="全屏（双击也可）" hidden>全屏</button>
+    <button id="close" title="关闭（Esc）">✕</button>
+  </div>
+  <div class="list" id="list"><div class="idle" id="idle">等待字幕…</div></div>
+</div>
+<script src="../shared/i18n.js"></script>
+<script src="i18n-dom.js"></script>
+<script src="common.js"></script>
+<script src="subtitle.js"></script>
+</body>
+</html>

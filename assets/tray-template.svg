@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- macOS 菜单栏模板图标：只用透明度，系统自动适配深浅色 -->
+  <defs><mask id="m"><rect width="32" height="32" fill="#fff"/>
+    <g fill="#000"><rect x="6.5" y="18" width="2.2" height="4" rx="1.1"/><rect x="10.5" y="16" width="2.2" height="8" rx="1.1"/><rect x="14.5" y="17" width="2.2" height="6" rx="1.1"/></g></mask></defs>
+  <path d="M13 6h12a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4h-1l.6 3.5L21 21h-8a4 4 0 0 1-4-4v-7a4 4 0 0 1 4-4z" fill="none" stroke="#000" stroke-width="2"/>
+  <path mask="url(#m)" d="M6 12h12a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4H10l-4.5 3.5.8-3.6A4 4 0 0 1 2 23v-7a4 4 0 0 1 4-4z" fill="#000"/>
+</svg>

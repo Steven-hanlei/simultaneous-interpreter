@@ -1,0 +1,17 @@
+会议同传 Meeting Interpreter
+Licensed under the Apache License, Version 2.0.
+
+本项目部分设计思路参考了以下 Apache-2.0 开源项目（未直接复制其源代码）：
+
+- 会译 HuiYi  https://github.com/LingyiChen-AI/huiyi  (Apache-2.0)
+  参考：识别结果杂音标记清理、词库“正确写法 / 常被听成 / 译法”格式、
+        流式译文按已结束分句增量翻译、按内容去除扬声器回声、双语 SRT/VTT 导出。
+
+- 知了 Cicada  https://github.com/wquguru/cicada  (Apache-2.0)
+  参考：麦克风与系统声音的回声判定（时间窗口 + 字词二元组重合度）、界面卡顿看门狗。
+
+- doubao-speech-go  https://github.com/GizClaw/doubao-speech-go  (MIT)
+  参考：火山引擎同声传译 2.0（AST v2）Protobuf 字段编号与事件编号。
+
+第三方依赖：Electron (MIT)、ws (MIT)、https-proxy-agent (MIT)、docx (MIT)。
+在线服务：Zoom AI Services（Scribe、Translator）、火山引擎豆包语音（同声传译 2.0）、火山方舟（会议纪要），需用户自行开通并遵守其服务条款。
