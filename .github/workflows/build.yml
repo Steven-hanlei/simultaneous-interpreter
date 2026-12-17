@@ -67,8 +67,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+        shell: bash
         run: |
-          ls -la out
+          set -e
+          V="${TAG#v}"
+          mkdir -p up
+          # GitHub 会删掉附件文件名中的中文：文件名用英文，下载页显示的名称（label）保留“同声传译-版本号”
+          args=()
+          add() { [ -f "out/$1" ] && cp "out/$1" "up/$2" && args+=("up/$2#$1"); return 0; }
+          add "同声传译-$V.exe"               "TongShengChuanYi-$V-Windows-portable.exe"
+          add "同声传译-$V-安装版.exe"        "TongShengChuanYi-$V-Windows-setup.exe"
+          add "同声传译-$V-mac-arm64.zip"     "TongShengChuanYi-$V-mac-arm64.zip"
+          add "同声传译-$V-mac-x64.zip"       "TongShengChuanYi-$V-mac-x64.zip"
+          add "同声传译-$V-mac-arm64.dmg"     "TongShengChuanYi-$V-mac-arm64.dmg"
+          add "同声传译-$V-mac-x64.dmg"       "TongShengChuanYi-$V-mac-x64.dmg"
+          ls -la out up
           NOTES=CHANGELOG.md
           [ -f "$NOTES" ] || { echo "同声传译 $TAG" > /tmp/notes.md; NOTES=/tmp/notes.md; }
-          gh release create "$TAG" out/* --title "同声传译 $TAG" --notes-file "$NOTES" || gh release upload "$TAG" out/* --clobber
+          gh release delete "$TAG" -y -R "$GITHUB_REPOSITORY" || true
+          gh release create "$TAG" "${args[@]}" -R "$GITHUB_REPOSITORY" --title "同声传译 $TAG" --notes-file "$NOTES"

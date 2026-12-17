@@ -66,3 +66,15 @@ test('macOS 电源断言：识别会议软件与网页会议', () => {
   assert.match(a[1].name, /WebRTC/);
   assert.strictEqual(appName(`${a[2].proc} ${a[2].name}`), null);
 });
+
+test('pickAsset：GitHub 删掉中文后的文件名，以及英文文件名 + 中文显示名', () => {
+  const { pickAsset } = require('../src/main/updater');
+  const mk = (name, label) => ({ name, label, browser_download_url: 'https://x/' + name });
+  const stripped = [mk('-1.3.0-.exe'), mk('-1.3.0.exe'), mk('-1.3.0-mac-arm64.zip'), mk('-1.3.0-mac-x64.zip')];
+  assert.equal(pickAsset(stripped, { platform: 'win32', portable: true, version: '1.3.0' }).name, '-1.3.0.exe');
+  assert.equal(pickAsset(stripped, { platform: 'win32', portable: false, version: '1.3.0' }).name, '-1.3.0-.exe');
+  const ascii = [mk('TongShengChuanYi-1.4.0-Windows-setup.exe', '同声传译-1.4.0-安装版.exe'), mk('TongShengChuanYi-1.4.0-Windows-portable.exe', '同声传译-1.4.0.exe'), mk('TongShengChuanYi-1.4.0-mac-arm64.zip')];
+  assert.equal(pickAsset(ascii, { platform: 'win32', portable: true, version: '1.4.0' }).name, 'TongShengChuanYi-1.4.0-Windows-portable.exe');
+  assert.equal(pickAsset(ascii, { platform: 'win32', portable: false, version: '1.4.0' }).name, 'TongShengChuanYi-1.4.0-Windows-setup.exe');
+  assert.equal(pickAsset(ascii, { platform: 'darwin', arch: 'arm64', version: '1.4.0' }).name, 'TongShengChuanYi-1.4.0-mac-arm64.zip');
+});

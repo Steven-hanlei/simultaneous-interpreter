@@ -29,8 +29,10 @@ function pickAsset(assets, { platform, arch, portable, version }) {
   const hasV = (a) => a.name.includes(v);
   if (platform === 'win32') {
     const exes = list.filter((a) => /\.exe$/i.test(a.name) && hasV(a));
-    const installer = exes.find((a) => /安装|setup|installer/i.test(a.name) || /安装|setup|installer/i.test(a.label || ''));
-    const single = exes.find((a) => !/安装|setup|installer|blockmap/i.test(a.name) && !/安装|setup|installer/i.test(a.label || ''));
+    // 旧版发布时 GitHub 删掉了中文：“同声传译-1.3.0-安装版.exe” 变成 “-1.3.0-.exe”
+    const isInst = (a) => /安装|setup|installer/i.test(a.name) || /安装|setup|installer/i.test(a.label || '') || /-\.exe$/i.test(a.name);
+    const installer = exes.find(isInst);
+    const single = exes.find((a) => !isInst(a) && !/blockmap/i.test(a.name));
     return portable ? (single || installer || null) : (installer || single || null);
   }
   if (platform === 'darwin') {
@@ -107,7 +109,10 @@ class Updater {
     const portableDir = process.env.PORTABLE_EXECUTABLE_DIR;
     let dir = os.tmpdir();
     if (process.platform === 'win32' && portableDir && writable(portableDir)) dir = portableDir;
-    const name = process.platform === 'win32' && portableDir ? asset.name.replace(/^[^\d]*(?=\d)/, '同声传译-') : asset.name;
+    // 本地文件名优先使用发布时设置的中文显示名（如“同声传译-1.4.0.exe”）
+    const label = String(asset.label || '');
+    const safeLabel = /^[^\\/:*?"<>|]+\.(exe|zip|dmg)$/i.test(label) && label.includes(String(this.state.latest || '').replace(/^v/i, '')) ? label : '';
+    const name = safeLabel || (process.platform === 'win32' && portableDir ? asset.name.replace(/^[^\d]*(?=\d)/, '同声传译-') : asset.name);
     const dest = path.join(dir, name);
     const tmp = `${dest}.download`;
     this.set({ status: 'downloading', progress: 0, error: '' });
