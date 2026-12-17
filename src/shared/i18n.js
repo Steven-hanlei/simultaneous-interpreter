@@ -4,6 +4,11 @@
   'use strict';
 
   const EN_EXACT = {
+    '清空纪要': 'Clear minutes',
+    '清空当前会议纪要，之后只总结新的发言（翻译记录不受影响）': 'Clear the current minutes; only new speech will be summarized (the transcript is not affected)',
+    '清空当前会议纪要？之后只总结清空之后的发言。（翻译记录和已保存的纪要文件不受影响）': 'Clear the current minutes? Only speech after this point will be summarized. (The transcript and saved minutes files are not affected.)',
+    '已清空会议纪要': 'Minutes cleared',
+    '当前没有会议纪要': 'There are no minutes yet',
     '更多': 'More',
     // ---- 品牌与通用 ----
     '会议同传': 'Meeting Interpreter', '同声传译': 'Simultaneous Interpreter', '正在启动…': 'Starting…',
@@ -274,6 +279,7 @@
     [/^ · (.+)$/, (m, tr) => ` · ${tr(m[1])}`],
     [/^纪要更新于 (\S+)$/, 'Minutes updated {1!}'],
     [/^会议开始后，纪要会每 (\d+) 秒自动更新。$/, 'Once the meeting starts, the minutes update every {1!} s.'],
+    [/^纪要已清空，之后的发言会每 (\d+) 秒自动总结。$/, 'Minutes cleared. New speech will be summarized every {1!} s.'],
     [/^已导出：(.+)$/, 'Exported: {1!}'],
     [/^已在留档文件夹保存副本$/, 'A copy was saved in the archive folder'],
     [/^Zoom API Key：(.+)$/, 'Zoom API key: {1}'],

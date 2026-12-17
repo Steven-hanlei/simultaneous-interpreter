@@ -272,3 +272,34 @@ function dualCheck({ store, mainWin }) {
   });
 }
 module.exports.dualCheck = dualCheck;
+
+/* MI_CLEARMIN=1：会议纪要选项卡的“清空纪要”按钮 */
+function clearMinCheck({ mainWin }) {
+  mainWin.webContents.once('did-finish-load', async () => {
+    const js = (c) => mainWin.webContents.executeJavaScript(c);
+    const shot = async (n) => { const img = await mainWin.webContents.capturePage(); require('fs').writeFileSync(require('path').join(process.env.MI_SHOT || '/tmp', n), img.toPNG()); };
+    await wait(1500);
+    const visSubs = await js("!document.querySelector('#btnClearMin').hidden");
+    await js("document.querySelector('#btnStart').click()");
+    await wait(14000);
+    await js("document.querySelector('#tabMinutes').click()");
+    await wait(800);
+    const before = await js("({vis: !document.querySelector('#btnClearMin').hidden, text: document.querySelector('#minDoc').innerText.slice(0,60)})");
+    await shot('clearmin-before.png');
+    await js("window.confirm = () => true; document.querySelector('#btnClearMin').click()");
+    await wait(1200);
+    const after = await js("document.querySelector('#minDoc').innerText.slice(0,80)");
+    await shot('clearmin-after.png');
+    const subs = await js("document.querySelectorAll('#subs .entry').length");
+    await wait(9000);
+    const later = await js('window.api.minutesStatus()');
+    await js("document.querySelector('#tabSubs').click()");
+    await wait(300);
+    const visBack = await js("!document.querySelector('#btnClearMin').hidden");
+    console.log('CLEARMIN ' + JSON.stringify({ visSubs, before, after, subsKept: subs, laterSentences: later.sentences, laterHasResult: !!later.result, visBack }));
+    await js("document.querySelector('#btnStop').click()");
+    await wait(1500);
+    require('electron').app.quit();
+  });
+}
+module.exports.clearMinCheck = clearMinCheck;

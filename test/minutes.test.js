@@ -148,3 +148,30 @@ test('鉴权错误后暂停自动更新，修改设置后恢复', async () => {
   assert.ok(!m.blocked);
   m.dispose();
 });
+
+test('清空纪要：丢弃当前纪要，之后只总结清空之后的发言，翻译记录不受影响', async () => {
+  const list = entries(3, Date.now() - 60000);
+  const { m, llm } = manager(fakeStore(list));
+  m.setRunState('running');
+  m.nextAt = 0; m.tick();
+  await new Promise((r) => setImmediate(r));
+  assert.ok(m.result);
+  const st = m.clear();
+  assert.strictEqual(st.result, null);
+  assert.strictEqual(st.sentences, 0);
+  assert.strictEqual(st.running, true, '清空后会议继续');
+  assert.strictEqual(list.length, 3, '翻译记录不受影响');
+  m.nextAt = 0; m.tick();
+  await new Promise((r) => setImmediate(r));
+  assert.strictEqual(llm.calls.length, 1, '清空后没有新发言时不生成');
+  await new Promise((r) => setTimeout(r, 5));
+  list.push(...entries(2, Date.now()).map((e, i) => ({ ...e, id: 'after' + i, src: '清空后的新发言' + i })));
+  m.nextAt = 0; m.tick();
+  await new Promise((r) => setImmediate(r));
+  assert.strictEqual(llm.calls.length, 2);
+  const sent = llm.calls[1][1].content;
+  assert.strictEqual(m.status().sentences, 2, '只包含清空之后的 2 句');
+  assert.ok(!sent.includes(list[0].src), '不再包含清空之前的发言');
+  assert.ok(sent.includes('清空后的新发言0'), '包含清空之后的发言');
+  m.dispose();
+});

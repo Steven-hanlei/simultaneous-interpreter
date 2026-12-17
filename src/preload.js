@@ -47,6 +47,7 @@ contextBridge.exposeInMainWorld('api', {
   updateSkip: () => ipcRenderer.invoke('update:skip'),
   openUrl: (url) => ipcRenderer.invoke('shell:openUrl', url),
   minutesUpdateNow: () => ipcRenderer.invoke('minutes:updateNow'),
+  minutesClear: () => ipcRenderer.invoke('minutes:clear'),
   minutesExport: (fmt, withTranscript) => ipcRenderer.invoke('minutes:export', fmt, withTranscript),
   minutesTest: () => ipcRenderer.invoke('minutes:test'),
   on: {

@@ -645,13 +645,16 @@
     $('#paneMinutes').hidden = t !== 'minutes';
     if (t === 'subs') { restoreView(); }
     else { $('#tabMinDot').hidden = true; renderMinutes(true); }
+    // 切到“会议纪要”时，右上角显示“清空纪要”
+    $('#btnClearMin').hidden = t !== 'minutes';
+    fitToolbar();
   }
 
   let minState = null; let minRenderedAt = -1; let minClock = null;
   function emptyMinutes(text, buttons = []) {
     const doc = $('#minDoc'); doc.textContent = '';
-    const d = document.createElement('div'); d.className = 'min-empty'; d.textContent = text; doc.appendChild(d);
-    for (const [label, fn] of buttons) { const b = document.createElement('button'); b.className = 'btn'; b.style.marginTop = '12px'; b.textContent = label; b.onclick = fn; d.appendChild(document.createElement('br')); d.appendChild(b); }
+    const d = document.createElement('div'); d.className = 'min-empty'; d.textContent = window.I18N.tr(text); doc.appendChild(d); // 纪要正文区不做自动翻译，提示文字在这里翻译
+    for (const [label, fn] of buttons) { const b = document.createElement('button'); b.className = 'btn'; b.style.marginTop = '12px'; b.textContent = window.I18N.tr(label); b.onclick = fn; d.appendChild(document.createElement('br')); d.appendChild(b); }
     minRenderedAt = -1;
   }
   function minStatusText(st) {
@@ -682,7 +685,7 @@
     if (!st.hasKey) { emptyMinutes('生成会议纪要需要大模型服务：请在“设置 › 会议纪要”中填写火山方舟 API Key 和模型 ID。', [['去设置', () => { openSettings(); setTimeout(() => $('#setMinKey').scrollIntoView({ block: 'center' }), 100); }]]); return; }
     if (!has) {
       if (st.generating) emptyMinutes('正在生成第一版纪要，请稍候…');
-      else if (st.sentences < 2) emptyMinutes(st.running ? `会议开始后，纪要会每 ${st.interval} 秒自动更新。` : '开始翻译并进行会议后，这里会自动生成会议纪要。');
+      else if (st.sentences < 2) emptyMinutes(st.running ? (st.cleared ? `纪要已清空，之后的发言会每 ${st.interval} 秒自动总结。` : `会议开始后，纪要会每 ${st.interval} 秒自动更新。`) : '开始翻译并进行会议后，这里会自动生成会议纪要。');
       else emptyMinutes(st.auto && st.running ? '稍后将自动生成纪要。' : '点击“立即更新”生成纪要。');
       return;
     }
@@ -951,6 +954,14 @@
       if (!state.order.length) return;
       if (!confirm('清空当前屏幕上的字幕？（已自动留档的记录不受影响）')) return;
       await api.clear();
+    };
+    $('#btnClearMin').onclick = async () => {
+      const st = minState || (await api.minutesStatus());
+      if (!st.result && !st.sentences && !st.generating) { toast('当前没有会议纪要'); return; }
+      if (!confirm('清空当前会议纪要？之后只总结清空之后的发言。（翻译记录和已保存的纪要文件不受影响）')) return;
+      const r = await api.minutesClear();
+      if (r) { minState = r; renderMinutes(true); }
+      toast('已清空会议纪要');
     };
     $('#btnExport').onclick = (e) => { e.stopPropagation(); $('#exportMenu').hidden = !$('#exportMenu').hidden; $('#projMenu').hidden = true; };
     $$('#exportMenu [data-fmt]').forEach((b) => b.onclick = async () => {

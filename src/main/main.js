@@ -502,6 +502,7 @@ function setupIpc() {
   // ---------- 会议纪要（会议中每 45 秒自动更新，停止后生成最终版） ----------
   ipcMain.handle('minutes:status', () => minutes.status());
   ipcMain.handle('minutes:updateNow', () => minutes.updateNow());
+  ipcMain.handle('minutes:clear', () => minutes.clear());
   ipcMain.handle('minutes:export', async (_e, format, includeTranscript) => {
     const result = minutes.result;
     if (!result) return { ok: false, text: '还没有生成纪要' };
@@ -620,6 +621,7 @@ app.whenReady().then(() => {
   if (process.env.MI_MINUTES) require('./dev-demo').minutesE2E({ store, mainWin });
   if (process.env.MI_I18N) require('./dev-demo').i18nCheck({ store, mainWin, toggleFloat, toggleProjector });
   if (process.env.MI_TRAY) require('./dev-demo').trayCheck({ store, mainWin });
+  if (process.env.MI_CLEARMIN) require('./dev-demo').clearMinCheck({ store, mainWin });
   if (process.env.MI_DUAL) require('./dev-demo').dualCheck({ store, mainWin });
 });
 

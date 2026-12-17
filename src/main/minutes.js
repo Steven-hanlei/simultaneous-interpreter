@@ -239,10 +239,24 @@ class MinutesManager {
     this.generating = false; this.error = ''; this.blocked = false; this.lastAt = 0;
     this.nextAt = Date.now() + this.interval();
     this.running = false; this.pendingFinal = false;
+    this.since = 0;
     this.emit();
   }
 
-  entries() { return meetingEntries(this.store).filter((e) => e.status !== 'listening'); }
+  /** “清空纪要”：丢弃当前纪要，之后只总结清空之后的发言（字幕记录不受影响） */
+  clear() {
+    const running = this.running;
+    const t = Date.now();
+    this.reset();
+    this.since = t;
+    this.running = running;
+    this.nextAt = Date.now() + this.interval();
+    this.logger.info('minutes', '已清空会议纪要，之后只总结新的发言');
+    this.emit();
+    return this.status();
+  }
+
+  entries() { return meetingEntries(this.store).filter((e) => e.status !== 'listening' && (e.ts || 0) >= (this.since || 0)); }
 
   status() {
     const entries = this.entries();
@@ -252,7 +266,7 @@ class MinutesManager {
       generating: this.generating, error: this.error, blocked: this.blocked, lastAt: this.lastAt,
       nextAt: this.running && cfg.auto !== false ? this.nextAt : 0,
       sentences: entries.length, info: meetingInfo(entries), result: this.result,
-      upToDate: this.lastSig === this.sig(entries),
+      upToDate: this.lastSig === this.sig(entries), cleared: !!this.since,
     };
   }
 
