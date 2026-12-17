@@ -622,6 +622,7 @@ app.whenReady().then(() => {
   if (process.env.MI_I18N) require('./dev-demo').i18nCheck({ store, mainWin, toggleFloat, toggleProjector });
   if (process.env.MI_TRAY) require('./dev-demo').trayCheck({ store, mainWin });
   if (process.env.MI_CLEARMIN) require('./dev-demo').clearMinCheck({ store, mainWin });
+  if (process.env.MI_PERSIST) require('./dev-demo').persistCheck({ store, mainWin });
   if (process.env.MI_DUAL) require('./dev-demo').dualCheck({ store, mainWin });
 });
 

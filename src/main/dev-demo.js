@@ -303,3 +303,26 @@ function clearMinCheck({ mainWin }) {
   });
 }
 module.exports.clearMinCheck = clearMinCheck;
+
+/* MI_PERSIST=1 / 2：第一次修改字号、关闭“我方”等，第二次启动检查是否保留 */
+function persistCheck({ mainWin }) {
+  mainWin.webContents.once('did-finish-load', async () => {
+    const js = (c) => mainWin.webContents.executeJavaScript(c);
+    await wait(1500);
+    const read = () => js(`({ font: document.querySelector('#fontSizeLabel').textContent,
+      self: document.querySelector('section[data-ch=self] .ch-enabled') && document.querySelector('section[data-ch=self] .ch-enabled').checked,
+      history: document.querySelector('#tgHistory').checked, save: document.querySelector('#tgSave').checked,
+      side: document.body.classList.contains('side-collapsed') })`);
+    if (process.env.MI_PERSIST === '1') {
+      await js(`document.querySelector('#btnFontUp').click(); document.querySelector('#btnFontUp').click();`);
+      await wait(300);
+      await js(`(() => { const c = document.querySelector('section[data-ch=self] .ch-enabled'); c.checked = false; c.dispatchEvent(new Event('change')); const s = document.querySelector('#tgSave'); s.checked = true; s.dispatchEvent(new Event('change')); })()`);
+      await wait(800);
+      console.log('PERSIST_SET ' + JSON.stringify(await read()));
+    } else {
+      console.log('PERSIST_GOT ' + JSON.stringify(await read()));
+    }
+    require('electron').app.quit();
+  });
+}
+module.exports.persistCheck = persistCheck;
