@@ -153,9 +153,13 @@ class AstSession extends EventEmitter {
     this.pendingTr = []; // 等待译文的原文片段 [{ id, start }]
   }
 
+  url() { const c = this.o.creds; return c.enterprise ? c.enterprise.url : AST_URL; }
+
   headers() {
     const c = this.o.creds;
     const h = { 'X-Api-Resource-Id': RESOURCE_ID, 'X-Api-Connect-Id': crypto.randomUUID() };
+    // 企业账号：只带登录凭证，火山引擎密钥由公司服务器加上
+    if (c.enterprise) { h.Authorization = `Bearer ${c.enterprise.token}`; return h; }
     if (c.apiKey) h['X-Api-Key'] = c.apiKey;
     else { h['X-Api-App-Key'] = c.appId; h['X-Api-Access-Key'] = c.token; }
     return h;
@@ -163,7 +167,7 @@ class AstSession extends EventEmitter {
 
   async connect() {
     const c = this.o.creds;
-    if (!c.apiKey && !(c.appId && c.token)) {
+    if (!c.enterprise && !c.apiKey && !(c.appId && c.token)) {
       this.state = 'closed';
       this.emit('error', { kind: 'auth', retry: false, fatal: true, text: '尚未配置火山引擎凭证：请在“设置”中填写 API Key（新版控制台），或 App ID + Access Token（旧版控制台）。' });
       this.emit('closed', { code: 0, reason: 'no-key', expected: false });
@@ -171,9 +175,9 @@ class AstSession extends EventEmitter {
     }
     this.state = 'connecting';
     let agent;
-    try { agent = this.o.net && (await this.o.net.agentFor(AST_URL)); } catch (_) { agent = undefined; }
+    try { agent = this.o.net && (await this.o.net.agentFor(this.url())); } catch (_) { agent = undefined; }
     if (this.state !== 'connecting') return;
-    const ws = new WebSocket(AST_URL, { headers: this.headers(), handshakeTimeout: 12000, agent, ca: agent ? undefined : systemCA(), perMessageDeflate: false });
+    const ws = new WebSocket(this.url(), { headers: this.headers(), handshakeTimeout: 12000, agent, ca: agent ? undefined : systemCA(), perMessageDeflate: false });
     this.ws = ws;
     const readyTimer = setTimeout(() => {
       if (this.state === 'connecting') { this.emit('error', { ...classify({ code: 'ETIMEDOUT', message: 'StartSession 无响应' }), fatal: true }); this.terminate(); }
@@ -182,9 +186,16 @@ class AstSession extends EventEmitter {
       let body = '';
       res.on('data', (d) => { if (body.length < 2000) body += d; });
       res.on('end', () => {
-        const info = res.statusCode === 401 || res.statusCode === 403
-          ? { kind: 'auth', retry: false, text: `火山鉴权失败（HTTP ${res.statusCode}）：请检查凭证，并确认已开通“同声传译 2.0”（资源 ${RESOURCE_ID}）。${body.slice(0, 120)}` }
-          : classify({ status: res.statusCode, message: body || res.statusMessage });
+        const ent = this.o.creds.enterprise;
+        const entAuth = ent && res.statusCode === 401 && /"Unauthorized"/.test(body);
+        if (entAuth && ent.onUnauthorized) ent.onUnauthorized();
+        const info = entAuth
+          ? { kind: 'auth', retry: false, text: '企业账号登录已过期或已被停用：请在“设置 › 企业账号”中重新用企业微信扫码登录。' }
+          : res.statusCode === 401 || res.statusCode === 403
+            ? { kind: 'auth', retry: false, text: `火山鉴权失败（HTTP ${res.statusCode}）：${ent ? '公司服务器上的火山引擎凭证有误，请联系管理员。' : `请检查凭证，并确认已开通“同声传译 2.0”（资源 ${RESOURCE_ID}）。`}${body.slice(0, 120)}` }
+            : res.statusCode === 502 && ent
+              ? { kind: 'network', retry: true, text: `公司服务器暂时连不上火山引擎：${body.slice(0, 120)}` }
+              : classify({ status: res.statusCode, message: body || res.statusMessage });
         this.emit('error', { ...info, fatal: true, status: res.statusCode });
         this.terminate();
       });
@@ -445,7 +456,7 @@ class VolcProvider {
     this.appVersion = appVersion;
   }
 
-  hasCredentials() { const c = this.getCreds(); return !!(c.apiKey || (c.appId && c.token)); }
+  hasCredentials() { const c = this.getCreds(); return !!(c.enterprise || c.apiKey || (c.appId && c.token)); }
 
   /** opts: { pair, direction, vocabulary, glossary } */
   createRecognizer(opts) {

@@ -43,6 +43,8 @@ let logger; let settings; let providers = {}; let store; let pipeline;
 let channels = {};
 let llm; let minutes;
 let tray = null; let updater = null; let meetingWatcher = null; let quitting = false;
+let ent = null; // 企业账号（企业微信扫码登录）
+const { Enterprise } = require('./enterprise');
 // 开机自启时隐藏到托盘：Windows 带 --hidden 参数；macOS 用系统记录的“登录时打开”
 const startHidden = process.argv.includes('--hidden') || (process.platform === 'darwin' && (() => { try { return app.getLoginItemSettings().wasOpenedAtLogin; } catch (_) { return false; } })());
 let mainWin = null; let floatWin = null; let projWin = null;
@@ -148,9 +150,21 @@ function init() {
   refreshSecrets();
   logger.info('app', `启动 v${app.getVersion()} ${process.platform} ${process.arch} ${os.release()} Electron ${process.versions.electron}`);
 
+  ent = new Enterprise({
+    settings, net, logger, BrowserWindow, defaultUrl: PKG.enterpriseServer || '',
+    onChange: (st) => {
+      broadcast('ent:state', st);
+      broadcast('settings:changed', S());
+      if (minutes) minutes.settingsChanged();
+      if (tray) tray.refresh();
+    },
+  });
   providers = {
     zoom: new ZoomProvider({ getKey: () => settings.getSecret('zoomKey'), net, logger }),
-    volc: new VolcProvider({ getCreds: () => ({ apiKey: settings.getSecret('volcKey'), appId: settings.getSecret('volcAppId'), token: settings.getSecret('volcToken') }), net, logger, appVersion: app.getVersion() }),
+    // 已登录企业账号：连公司服务器（服务器加上火山引擎密钥）；否则用自己填写的凭证
+    volc: new VolcProvider({ getCreds: () => (ent && ent.active()
+      ? { enterprise: { url: ent.wsUrl(), token: ent.token(), onUnauthorized: () => ent.onUnauthorized() } }
+      : { apiKey: settings.getSecret('volcKey'), appId: settings.getSecret('volcAppId'), token: settings.getSecret('volcToken') }), net, logger, appVersion: app.getVersion() }),
   };
   store = new TranscriptStore({ recordsDir: path.join(ud, 'records'), logger, getSettings: S });
   pipeline = new Pipeline({ store, getProvider: currentProvider, logger, getSettings: S });
@@ -173,7 +187,9 @@ function init() {
   pipeline.on('service', (s) => updateService(s));
   pipeline.on('metrics', (m) => broadcast('metrics', m));
   llm = new Minutes.LlmClient({
-    getConfig: () => S().minutes, getKey: () => settings.getSecret('llmKey'), net, logger,
+    // 已登录企业账号：经公司服务器访问方舟；否则用自己填写的方舟 Key
+    getConfig: () => (ent && ent.active() ? { ...S().minutes, baseUrl: ent.llmBase(), ark: true } : S().minutes),
+    getKey: () => (ent && ent.active() ? ent.token() : settings.getSecret('llmKey')), net, logger,
     // 额度用完 / 未开通时自动换模型：记录并提示
     onSwitch: (from, to, failed) => {
       const why = failed.find((f) => f.model === from);
@@ -183,7 +199,7 @@ function init() {
     },
   });
   minutes = new Minutes.MinutesManager({
-    store, llm, getSettings: S, hasKey: () => !!settings.getSecret('llmKey'), logger, saveDir: store.recordsDir,
+    store, llm, getSettings: S, hasKey: () => !!((ent && ent.active()) || settings.getSecret('llmKey')), logger, saveDir: store.recordsDir,
     onUpdate: (st) => { if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('minutes:update', st); },
   });
   store.on('batch', (b) => broadcast('entries:batch', b));
@@ -417,6 +433,13 @@ function setupIpc() {
   });
 
   ipcMain.handle('apikey:set', (_e, key) => saveSecrets({ zoomKey: key }));
+  // ---------- 企业账号 ----------
+  ipcMain.handle('ent:state', () => ent.state());
+  ipcMain.handle('ent:setUrl', (_e, url) => ent.setUrl(url));
+  ipcMain.handle('ent:login', () => ent.login(mainWin));
+  ipcMain.handle('ent:cancel', () => { ent.cancel(); ent.changed(); return ent.state(); });
+  ipcMain.handle('ent:logout', () => ent.logout());
+  ipcMain.handle('ent:refresh', () => ent.refresh());
   ipcMain.handle('secrets:set', (_e, patch) => {
     const allowed = ['zoomKey', 'volcKey', 'volcAppId', 'volcToken', 'llmKey'];
     const clean = {};
@@ -630,6 +653,8 @@ app.whenReady().then(() => {
   createMainWindow();
   app.on('activate', () => showMain());
   setupBackground();
+  // 企业账号：启动时校验登录是否仍有效（并同步姓名、部门），之后每 6 小时一次
+  if (ent) { setTimeout(() => ent.refresh(), 3000); setInterval(() => ent.refresh(), 6 * 3600e3).unref(); }
   if (process.env.MI_DEMO) require('./dev-demo').run({ store, mainWin, toggleFloat, toggleProjector, logger });
   if (process.env.MI_E2E) require('./dev-demo').e2e({ store, mainWin });
   if (process.env.MI_LAYOUT) require('./dev-demo').layout({ store, mainWin, toggleFloat });
@@ -639,6 +664,7 @@ app.whenReady().then(() => {
   if (process.env.MI_CLEARMIN) require('./dev-demo').clearMinCheck({ store, mainWin });
   if (process.env.MI_PERSIST) require('./dev-demo').persistCheck({ store, mainWin });
   if (process.env.MI_SETSHOT) require('./dev-demo').settingsMinutesShot({ store, mainWin });
+  if (process.env.MI_ENT) require('./dev-demo').entCheck({ store, mainWin });
   if (process.env.MI_DUAL) require('./dev-demo').dualCheck({ store, mainWin });
 });
 

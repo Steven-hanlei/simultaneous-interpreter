@@ -347,3 +347,42 @@ function settingsMinutesShot({ mainWin }) {
   });
 }
 module.exports.settingsMinutesShot = settingsMinutesShot;
+
+/* MI_ENT=1：企业微信扫码登录 → 经公司服务器翻译、生成纪要 */
+function entCheck({ mainWin }) {
+  mainWin.webContents.once('did-finish-load', async () => {
+    const js = (c) => mainWin.webContents.executeJavaScript(c);
+    const shot = async (n, win) => { const img = await (win || mainWin).webContents.capturePage(); require('fs').writeFileSync(require('path').join(process.env.MI_SHOT || '/tmp', n), img.toPNG()); };
+    await wait(1500);
+    await js("document.querySelector('#btnSettings').click()");
+    await wait(400);
+    await js(`document.querySelector('#setEntUrl').value = ${JSON.stringify(process.env.MI_ENT_URL)}; document.querySelector('#btnEntUrl').click()`);
+    await wait(400);
+    await shot('ent-settings-before.png');
+    await js("document.querySelector('#btnEntLogin').click()");
+    await wait(1200);
+    const { BrowserWindow } = require('electron');
+    const lw = BrowserWindow.getAllWindows().find((w) => /扫码|企业微信/.test(w.getTitle()));
+    if (lw) await shot('ent-login-window.png', lw);
+    let st;
+    for (let i = 0; i < 20; i++) { await wait(500); st = await js('window.api.entState()'); if (st.loggedIn || st.status === 'error') break; }
+    await wait(800);
+    await shot('ent-settings-after.png');
+    console.log('ENT_LOGIN ' + JSON.stringify({ loggedIn: st.loggedIn, user: st.user, status: st.status, message: st.message, title: await js("document.querySelector('#entTitle').textContent") }));
+    await js("document.querySelector('#dlgSettings').close()");
+    await wait(300);
+    await js("document.querySelector('#btnStart').click()");
+    await wait(14000);
+    await js("document.querySelector('#btnStop').click()");
+    await wait(5000);
+    const ms = await js('window.api.minutesStatus()');
+    const subs = await js("document.querySelectorAll('#subs .entry').length");
+    await shot('ent-main.png');
+    console.log('ENT_RUN ' + JSON.stringify({ subs, minutesFinal: !!(ms.result && ms.result.final), model: ms.model, error: ms.error, footer: await js("document.querySelector('#stProvider').textContent") }));
+    await js('window.api.entLogout()');
+    await wait(800);
+    console.log('ENT_LOGOUT ' + JSON.stringify(await js('window.api.entState()')));
+    require('electron').app.quit();
+  });
+}
+module.exports.entCheck = entCheck;

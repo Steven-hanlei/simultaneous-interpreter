@@ -26,6 +26,8 @@ const DEFAULTS = {
   projector: { displayId: null, fontSize: 44, lines: 4 },
   float: { bounds: null, fontSize: 28, opacity: 0.85 },
   windowBounds: null,
+  // 企业账号（企业微信扫码登录）：登录后同传与纪要由公司服务器统一提供；登录凭证加密保存在 secrets（entToken）
+  enterprise: { url: '', user: null, expiresAt: 0 },
   privacyAcknowledged: false,
   // 纪要模型按顺序使用：前一个额度用完 / 未开通时自动换下一个（火山方舟各模型分别有免费额度）
   minutes: { auto: true, provider: 'ark', baseUrl: 'https://ark.cn-beijing.volces.com/api/v3', model: '', lang: 'zh', includeTranscript: true, intervalSec: 45 },
@@ -46,6 +48,7 @@ DEFAULTS.minutes.model = ARK_MODELS.join('\n');
 const OLD_DEFAULT_MODELS = ['doubao-seed-1-6-251015', 'doubao-seed-2-1-lite-260915'];
 
 function deepMerge(base, over) {
+  if (over === null) return null; // 明确设为 null（如退出企业账号时清除成员信息）
   if (Array.isArray(base)) return Array.isArray(over) ? over : base;
   if (base && typeof base === 'object') {
     const out = { ...base };
@@ -151,11 +154,12 @@ class SettingsStore {
   credentialHints() {
     const s = this.readSecrets();
     const mask = (k) => (!k ? '' : k.length > 8 ? `已保存（••••${k.slice(-4)}）` : '已保存');
-    return { zoomKey: mask(s.zoomKey), volcKey: mask(s.volcKey), volcAppId: s.volcAppId ? `已保存（${s.volcAppId}）` : '', volcToken: mask(s.volcToken), llmKey: mask(s.llmKey) };
+    return { zoomKey: mask(s.zoomKey), volcKey: mask(s.volcKey), volcAppId: s.volcAppId ? `已保存（${s.volcAppId}）` : '', volcToken: mask(s.volcToken), llmKey: mask(s.llmKey), entToken: s.entToken ? '已登录' : '' };
   }
 
   apiKeyHint() {
     const h = this.credentialHints();
+    if (h.entToken && this.data.provider === 'volc') return '企业账号';
     if (this.data.provider === 'volc') return h.volcKey || (h.volcAppId && h.volcToken ? '已保存（App ID + Token）' : '');
     return h.zoomKey;
   }

@@ -27,6 +27,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - name: 测试企业服务
+        if: runner.os != 'Windows'
+        working-directory: server
+        run: npm install --no-audit --no-fund && npm test
       - name: 打包 Windows
         if: runner.os == 'Windows'
         run: npx electron-builder --win portable nsis --x64 --publish never
@@ -82,6 +86,8 @@ jobs:
           add "同声传译-$V-mac-x64.zip"       "TongShengChuanYi-$V-mac-x64.zip"     "同声传译Intel芯片-$V.zip"
           add "同声传译-$V-mac-arm64.dmg"     "TongShengChuanYi-$V-mac-arm64.dmg"   "同声传译M芯片-$V.dmg"
           add "同声传译-$V-mac-x64.dmg"       "TongShengChuanYi-$V-mac-x64.dmg"     "同声传译Intel芯片-$V.dmg"
+          # 企业服务（服务器端）部署包
+          (cd server && zip -qr "../up/TongShengChuanYi-Server-$V.zip" . -x 'node_modules/*' 'data/*' '.env') && args+=("up/TongShengChuanYi-Server-$V.zip#同声传译-企业服务-$V.zip")
           ls -la out up
           NOTES=CHANGELOG.md
           [ -f "$NOTES" ] || { echo "同声传译 $TAG" > /tmp/notes.md; NOTES=/tmp/notes.md; }

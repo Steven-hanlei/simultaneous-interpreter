@@ -145,7 +145,8 @@
   // ---------- 服务 ----------
   function providerInfo() { return state.info.providers.find((p) => p.id === S().provider) || state.info.providers[0]; }
   function renderProvider() {
-    $('#stProvider').textContent = providerInfo().name;
+    const e = state.ent;
+    $('#stProvider').textContent = e && e.loggedIn && S().provider === 'volc' ? `${providerInfo().name} · 企业账号：${(e.user && e.user.name) || ''}` : providerInfo().name;
     for (const id of ['self', 'peer']) renderModeHint(id);
   }
   function renderModeHint(id) {
@@ -365,7 +366,10 @@
 
   // ---------- 运行控制 ----------
   async function start() {
-    if (!state.keyHint) { toast(`请先在“设置”中填写 ${providerInfo().name} 的凭证`); openSettings(); return; }
+    const ent = state.ent || {};
+    if (ent.loggedIn && S().provider === 'volc') { /* 企业账号：由公司服务器提供凭证 */ }
+    else if (ent.configured && !ent.loggedIn && S().provider === 'volc' && !state.keyHint) { toast('请先用企业微信扫码登录'); entLogin(); return; }
+    else if (!state.keyHint) { toast(`请先在“设置”中填写 ${providerInfo().name} 的凭证`); openSettings(); return; }
     if (!S().channels.self.enabled && !S().channels.peer.enabled) { toast('“我方”和“对方”都已关闭，请至少开启一路'); return; }
     state.runState = await api.start();
     renderRunState();
@@ -595,6 +599,50 @@
     $('#btnUpdateNotes').hidden = !st.url;
     if (fromSettings && st.status === 'available') toast(text);
   }
+  // ---------- 企业账号（企业微信扫码登录） ----------
+  async function entLogin() {
+    const r = await api.entLogin();
+    if (r && !r.ok) toast(r.text, 6000);
+  }
+  function renderEnt(st) {
+    if (st) state.ent = st;
+    const e = state.ent || {};
+    document.body.classList.toggle('ent-on', !!e.loggedIn);
+    const box = $('.ent-box'); if (!box) return;
+    box.classList.toggle('on', !!e.loggedIn);
+    box.classList.toggle('err', e.status === 'error');
+    const u = e.user || {};
+    const exp = e.expiresAt ? new Date(e.expiresAt) : null;
+    const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    $('#entAvatar').textContent = e.loggedIn && u.name ? u.name.slice(-2) : '企';
+    if (e.loggedIn) {
+      $('#entTitle').textContent = `已登录：${u.name || u.userId}${u.department ? ` · ${u.department}` : ''}`;
+      $('#entSub').textContent = exp ? `同声传译和会议纪要由公司统一提供 · 登录有效期至 ${ymd(exp)}` : '同声传译和会议纪要由公司统一提供';
+    } else {
+      $('#entTitle').textContent = e.status === 'waiting' ? '等待扫码…' : '未登录';
+      $('#entSub').textContent = e.status === 'waiting' ? '请在弹出的窗口中，用手机企业微信扫描二维码并确认。'
+        : e.status === 'error' ? e.message
+          : e.configured ? '登录后，同声传译和会议纪要由公司统一提供，无需自己填写 API Key。' : '填写管理员提供的公司服务器地址后，即可用企业微信扫码登录。';
+    }
+    $('#btnEntLogin').hidden = !!e.loggedIn || e.status === 'waiting';
+    $('#btnEntLogin').disabled = !e.configured;
+    $('#btnEntCancel').hidden = e.status !== 'waiting';
+    $('#btnEntLogout').hidden = !e.loggedIn;
+    if (document.activeElement !== $('#setEntUrl')) $('#setEntUrl').value = e.url || '';
+    for (const n of $$('.ent-note')) n.hidden = !e.loggedIn;
+    renderBanners();
+    if (state.info) renderProvider();
+    fitToolbar();
+  }
+  function bindEnt() {
+    api.on.entState((st) => { const was = state.ent && state.ent.loggedIn; renderEnt(st); if (!was && st.loggedIn) toast(`企业账号已登录：${(st.user && st.user.name) || ''}`); });
+    api.entState().then((st) => renderEnt(st));
+    $('#btnEntLogin').onclick = () => entLogin();
+    $('#btnEntCancel').onclick = async () => renderEnt(await api.entCancel());
+    $('#btnEntLogout').onclick = async () => { if (!confirm('退出企业账号？退出后需要重新扫码登录才能使用公司提供的翻译服务。')) return; await api.entLogout(); toast('已退出企业账号'); };
+    $('#btnEntUrl').onclick = async () => { const r = await api.entSetUrl($('#setEntUrl').value); toast(r.ok ? '已保存公司服务器地址' : r.text); };
+    $('#setEntUrl').onkeydown = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); $('#btnEntUrl').click(); } };
+  }
   function bindUpdate() {
     api.on.updateState((st) => renderUpdate(st));
     api.updateState().then((st) => renderUpdate(st));
@@ -758,7 +806,10 @@
       for (const [label, fn] of buttons) { const btn = document.createElement('button'); btn.className = 'btn small'; btn.textContent = label; btn.onclick = fn; b.appendChild(btn); }
       box.appendChild(b);
     };
-    if (!state.keyHint) add(`尚未配置 ${providerInfo().name} 的凭证，配置后才能开始翻译。音频会发送给该在线服务进行识别和翻译，详见设置中的隐私说明。`, '', [['去设置', openSettings]]);
+    const ent = state.ent || {};
+    if (ent.configured && !ent.loggedIn && !state.keyHint) add('请先用企业微信扫码登录：登录后即可使用公司提供的同声传译和会议纪要，无需填写 API Key。', '', [['企业微信扫码登录', () => entLogin()]]);
+    else if (ent.configured && !ent.loggedIn && ent.status === 'error') add(`企业账号：${ent.message}`, 'warn', [['重新登录', () => entLogin()]]);
+    else if (!state.keyHint && !ent.loggedIn) add(`尚未配置 ${providerInfo().name} 的凭证，配置后才能开始翻译。音频会发送给该在线服务进行识别和翻译，详见设置中的隐私说明。`, '', [['去设置', openSettings]]);
     const p = state.perm || {};
     if (state.info.platform === 'darwin') {
       if (p.mic && p.mic !== 'granted') add('未获得麦克风权限：“我方”无法收音。', 'err', [['打开系统设置', () => api.openPermSettings('mic')]]);
@@ -1033,6 +1084,7 @@
     bindSettings();
     bindMinutes();
     bindUpdate();
+    bindEnt();
 
     document.addEventListener('keydown', (e) => {
       const mod = e.ctrlKey || e.metaKey;

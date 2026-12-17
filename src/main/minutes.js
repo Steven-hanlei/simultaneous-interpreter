@@ -189,7 +189,7 @@ class LlmClient {
     if (!key) { const e = new Error('尚未配置纪要服务的 API Key'); e.status = 401; throw e; }
     const base = String(cfg.baseUrl || ARK_BASE).replace(/\/+$/, '');
     const body = { model, messages, stream: true, temperature: 0.2, max_tokens: maxTokens };
-    if (/volces\.com|volcengine/.test(base)) body.thinking = { type: 'disabled' }; // 方舟：关闭深度思考，加快生成
+    if (cfg.ark || /volces\.com|volcengine/.test(base)) body.thinking = { type: 'disabled' }; // 方舟（含经公司服务器访问）：关闭深度思考，加快生成
     const ac = new AbortController();
     if (signal) signal.addEventListener('abort', () => ac.abort(), { once: true });
     let idle = setTimeout(() => ac.abort(), 60000);

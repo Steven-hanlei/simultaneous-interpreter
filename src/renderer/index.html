@@ -171,6 +171,18 @@
 <dialog id="dlgSettings" class="dlg">
   <form method="dialog" class="dlg-body">
     <h2>设置</h2>
+    <section id="secEnt">
+      <h3>企业账号（企业微信）</h3>
+      <div class="ent-box">
+        <div class="ent-avatar" id="entAvatar" data-noi18n>企</div>
+        <div class="ent-info"><div id="entTitle">未登录</div><div class="hint" id="entSub">登录后，同声传译和会议纪要由公司统一提供，无需自己填写 API Key。</div></div>
+        <button type="button" class="btn primary" id="btnEntLogin">企业微信扫码登录</button>
+        <button type="button" class="btn" id="btnEntCancel" hidden>取消</button>
+        <button type="button" class="btn" id="btnEntLogout" hidden>退出登录</button>
+      </div>
+      <div class="field"><label>公司服务器</label><input type="text" id="setEntUrl" placeholder="例如 https://fy.yourcompany.com" spellcheck="false"><button type="button" class="btn" id="btnEntUrl">保存</button></div>
+      <div class="hint">由管理员提供。登录凭证加密保存在本机；火山引擎和方舟的密钥只保存在公司服务器上，用量按人统计。</div>
+    </section>
     <section>
       <h3>常规</h3>
       <label class="check"><input type="checkbox" id="setAutoStart"> 开机自动启动（启动后隐藏在托盘，不打扰）</label>
@@ -183,6 +195,7 @@
     </section>
     <section>
       <h3>翻译服务</h3>
+      <div class="ent-note" hidden>已登录企业账号：同声传译使用公司提供的火山引擎服务，下面的凭证不会被使用。</div>
       <div class="field"><label>服务</label><select id="setProvider"></select></div>
       <div id="provZoom" class="prov">
         <div class="field"><label>API Key</label>
@@ -210,6 +223,7 @@
     </section>
     <section>
       <h3>会议纪要</h3>
+      <div class="ent-note" hidden>已登录企业账号：会议纪要使用公司提供的火山方舟服务，无需填写 API Key（模型 ID 仍按下面的顺序使用）。</div>
       <label class="check"><input type="checkbox" id="setMinAuto"> 自动生成纪要：会议中定时更新，点击“停止”后生成最终版</label>
       <div class="field"><label>更新间隔</label><input type="number" id="setMinInterval" min="30" max="600" step="5" style="width:90px"> 秒（默认 45，最少 30）</div>
       <div class="field"><label>纪要服务</label><select id="setMinProvider"><option value="ark">火山方舟（豆包大模型）</option><option value="custom">其他 OpenAI 兼容服务</option></select></div>

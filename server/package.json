@@ -1,0 +1,13 @@
+{
+  "name": "tongsheng-enterprise-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "同声传译企业服务：企业微信扫码登录、火山引擎同传与方舟纪要代理、按人统计用量",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": { "ws": "^8.18.0" }
+}

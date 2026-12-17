@@ -1,0 +1,26 @@
+# 一键部署：docker compose up -d
+#   app   ：同声传译企业服务（读取同目录 .env）
+#   caddy ：HTTPS 反向代理，自动申请并续期证书（需要 80、443 端口，域名已解析到本机）
+services:
+  app:
+    build: .
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [app]
+    restart: unless-stopped
+volumes:
+  caddy_data:

@@ -22,7 +22,10 @@ http.createServer((req, res) => {
     let i = 0;
     const t = setInterval(() => {
       if (i < parts.length) res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: parts[i++] } }] })}\n\n`);
-      else { res.write('data: [DONE]\n\n'); res.end(); clearInterval(t); }
+      else {
+        if (j.stream_options && j.stream_options.include_usage) res.write(`data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: Math.round(user.length * 0.8), completion_tokens: Math.round(md.length * 0.7), total_tokens: 0 } })}\n\n`);
+        res.write('data: [DONE]\n\n'); res.end(); clearInterval(t);
+      }
     }, 10);
   });
 }).listen(8097, () => console.log('mock llm on 8097'));
