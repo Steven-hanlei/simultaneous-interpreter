@@ -33,8 +33,8 @@
 | 平台 | 安装包 |
 |---|---|
 | Windows 10/11（x64） | `同声传译-<版本>.exe`：单个文件，**双击直接运行**，无需安装或解压；也可用 `同声传译-<版本>-安装版.exe` 安装到电脑（有开始菜单和桌面快捷方式，启动更快） |
-| Intel Mac | `同声传译-<版本>-mac-x64.dmg` |
-| Apple Silicon Mac（M1/M2/M3/M4…） | `同声传译-<版本>-mac-arm64.dmg` |
+| Intel Mac | `同声传译Intel芯片-<版本>.zip` 或 `.dmg` |
+| Apple Silicon Mac（M1/M2/M3/M4…） | `同声传译M芯片-<版本>.zip` 或 `.dmg` |
 
 系统要求：Windows 10 及以上；macOS 12 及以上（采集**系统声音**需要 macOS 13 及以上）。
 

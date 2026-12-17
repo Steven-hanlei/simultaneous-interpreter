@@ -15,7 +15,9 @@ for pair in "mac:x64" "mac-arm64:arm64"; do
   stage=$(mktemp -d)
   cp -a "$app" "$stage/"
   cp build/mac-readme.txt "$stage/安装说明.txt"
-  (cd "$stage" && zip -qry "$OUT/同声传译-$VER-mac-$arch.zip" "会议同传.app" "安装说明.txt")   # -y 保留框架内的符号链接
+  # 命名：同声传译M芯片-版本号 / 同声传译Intel芯片-版本号
+  if [ "$arch" = arm64 ]; then chip=M芯片; else chip=Intel芯片; fi
+  (cd "$stage" && zip -qry "$OUT/同声传译$chip-$VER.zip" "会议同传.app" "安装说明.txt")   # -y 保留框架内的符号链接
   rm -rf "$stage"
 done
 ls -la "$OUT"
