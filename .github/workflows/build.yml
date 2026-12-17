@@ -17,7 +17,8 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-          - os: macos-latest
+          # Mac 安装包在 Linux 上打包并临时签名（与本地打包方式相同），不依赖经常排队的 macOS 机器
+          - os: ubuntu-latest
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -28,26 +29,29 @@ jobs:
       - run: npm ci
       - run: npm test
       - name: 测试企业服务
-        if: runner.os != 'Windows'
+        if: runner.os == 'Linux'
         working-directory: server
         run: npm install --no-audit --no-fund && npm test
       - name: 打包 Windows
         if: runner.os == 'Windows'
         run: npx electron-builder --win portable nsis --x64 --publish never
-      # Mac：配置了 Apple 开发者证书（CSC_LINK 等密钥）时正式签名；否则使用临时签名（ad-hoc），Intel 与 Apple Silicon 均可运行
-      - name: 打包 Mac
-        if: runner.os == 'macOS'
+      - name: 安装 rcodesign（Mac 临时签名工具）
+        if: runner.os == 'Linux'
         shell: bash
-        env:
-          CSC_LINK: ${{ secrets.CSC_LINK }}
-          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
         run: |
-          if [ -n "$CSC_LINK" ]; then
-            npx electron-builder --mac --x64 --arm64 --publish never
-          else
-            unset CSC_LINK CSC_KEY_PASSWORD
-            CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac --x64 --arm64 --publish never -c.mac.identity=-
-          fi
+          V=0.29.0
+          F=apple-codesign-$V-x86_64-unknown-linux-musl
+          U=https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F$V
+          curl -fsSL -o /tmp/rc.tgz "$U/$F.tar.gz"
+          curl -fsSL -o /tmp/rc.sha256 "$U/$F.tar.gz.sha256"
+          echo "$(cut -d' ' -f1 /tmp/rc.sha256)  /tmp/rc.tgz" | sha256sum -c -
+          tar -xzf /tmp/rc.tgz -C /tmp
+          sudo install -m 755 /tmp/$F/rcodesign /usr/local/bin/rcodesign
+          rcodesign --version
+      - name: 打包 Mac（Intel 与 Apple 芯片）
+        if: runner.os == 'Linux'
+        shell: bash
+        run: OUT="$PWD/dist" bash scripts/build-mac.sh
       - uses: actions/upload-artifact@v4
         with:
           name: installers-${{ matrix.os }}
@@ -82,10 +86,8 @@ jobs:
           add() { [ -f "out/$1" ] && cp "out/$1" "up/$2" && args+=("up/$2#${3:-$1}"); return 0; }
           add "同声传译-$V.exe"               "TongShengChuanYi-$V-Windows-portable.exe"
           add "同声传译-$V-安装版.exe"        "TongShengChuanYi-$V-Windows-setup.exe"
-          add "同声传译-$V-mac-arm64.zip"     "TongShengChuanYi-$V-mac-arm64.zip"   "同声传译M芯片-$V.zip"
-          add "同声传译-$V-mac-x64.zip"       "TongShengChuanYi-$V-mac-x64.zip"     "同声传译Intel芯片-$V.zip"
-          add "同声传译-$V-mac-arm64.dmg"     "TongShengChuanYi-$V-mac-arm64.dmg"   "同声传译M芯片-$V.dmg"
-          add "同声传译-$V-mac-x64.dmg"       "TongShengChuanYi-$V-mac-x64.dmg"     "同声传译Intel芯片-$V.dmg"
+          add "同声传译M芯片-$V.zip"          "TongShengChuanYi-$V-mac-arm64.zip"
+          add "同声传译Intel芯片-$V.zip"      "TongShengChuanYi-$V-mac-x64.zip"
           # 企业服务（服务器端）部署包
           (cd server && zip -qr "../up/TongShengChuanYi-Server-$V.zip" . -x 'node_modules/*' 'data/*' '.env') && args+=("up/TongShengChuanYi-Server-$V.zip#同声传译-企业服务-$V.zip")
           ls -la out up

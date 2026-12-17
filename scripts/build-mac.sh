@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 在 Linux / macOS 上构建 Mac 版（Intel x64 + Apple 芯片 arm64），临时签名（ad-hoc）后打包为 zip。
-# 依赖：npm 依赖已安装；rcodesign（cargo install apple-codesign --locked --no-default-features）
+# 依赖：npm 依赖已安装；rcodesign（GitHub Actions 中自动下载；本地可 cargo install apple-codesign --locked --no-default-features）
 # 在 macOS 上也可直接：CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac --x64 --arm64 -c.mac.identity=-
 set -euo pipefail
 cd "$(dirname "$0")/.."
