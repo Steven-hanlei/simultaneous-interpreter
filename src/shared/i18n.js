@@ -4,6 +4,16 @@
   'use strict';
 
   const EN_EXACT = {
+    '点击“停止”后自动生成会议纪要': 'Generate minutes automatically after clicking “Stop”',
+    '会议进行中也定时更新纪要（较费额度，默认关闭）': 'Also update minutes periodically during the meeting (uses more quota; off by default)',
+    '会议中需要查看进度时，可以随时在“会议纪要”中点击“立即更新”。': 'To check progress during the meeting, click “Update now” in Minutes at any time.',
+    '点击“停止”后生成纪要': 'minutes after “Stop”',
+    '纪要已清空：点击“停止”后，只总结清空之后的发言。': 'Minutes cleared: after “Stop”, only speech since clearing will be summarized.',
+    '会议结束、点击“停止”后自动生成会议纪要。': 'Minutes are generated automatically when you click “Stop” after the meeting.',
+    '开始翻译并进行会议后，点击“停止”即可自动生成会议纪要。': 'Start translating during the meeting; minutes are generated automatically when you click “Stop”.',
+    '正在生成会议纪要，请稍候…': 'Generating minutes, please wait…',
+    '会议进行中：点击“停止”后自动生成纪要，也可以点击“立即更新”先看当前进度。': 'Meeting in progress: minutes are generated after “Stop”; click “Update now” to see progress so far.',
+    '翻译已停止，正在生成会议纪要': 'Translation stopped; generating minutes',
     '取消': 'Cancel',
     '企业账号（企业微信）': 'Company account (WeCom)',
     '企业微信扫码登录': 'Sign in with WeCom',

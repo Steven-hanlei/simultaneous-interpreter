@@ -30,7 +30,8 @@ const DEFAULTS = {
   enterprise: { url: '', user: null, expiresAt: 0 },
   privacyAcknowledged: false,
   // 纪要模型按顺序使用：前一个额度用完 / 未开通时自动换下一个（火山方舟各模型分别有免费额度）
-  minutes: { auto: true, provider: 'ark', baseUrl: 'https://ark.cn-beijing.volces.com/api/v3', model: '', lang: 'zh', includeTranscript: true, intervalSec: 45 },
+  // auto：点击“停止”后自动生成纪要；live：会议进行中也每 intervalSec 秒更新（默认关闭，较费额度）
+  minutes: { auto: true, live: false, provider: 'ark', baseUrl: 'https://ark.cn-beijing.volces.com/api/v3', model: '', lang: 'zh', includeTranscript: true, intervalSec: 45 },
 };
 const ARK_MODELS = [
   'doubao-seed-2-2-turbo-261215',

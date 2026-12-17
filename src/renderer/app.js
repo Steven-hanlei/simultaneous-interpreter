@@ -379,7 +379,7 @@
   async function stop() {
     state.runState = await api.stop(); renderRunState(); await syncCaptures();
     const ms = await api.minutesStatus();
-    if (ms.auto && ms.hasKey && ms.sentences >= 2) { switchTab('minutes'); toast('翻译已停止，正在生成最终版会议纪要'); }
+    if (ms.auto && ms.hasKey && ms.sentences >= 2) { switchTab('minutes'); toast('翻译已停止，正在生成会议纪要'); }
   }
 
   function renderRunState() {
@@ -712,7 +712,8 @@
     if (st.error) return [`更新失败：${st.error}${st.blocked ? '（已暂停自动更新，检查设置后点击“立即更新”）' : '（下次将自动重试）'}`, 'err'];
     const parts = [];
     if (st.result) parts.push(`${st.result.final ? '最终版' : '会议进行中版本'} · 更新于 ${window.Subs.clock(st.lastAt || st.result.createdAt)}`);
-    if (st.running && st.auto) parts.push(st.nextAt ? `每 ${st.interval} 秒自动更新 · ${sec(st.nextAt - Date.now())} 秒后检查` : `每 ${st.interval} 秒自动更新`);
+    if (st.running && st.auto && st.live) parts.push(st.nextAt ? `每 ${st.interval} 秒自动更新 · ${sec(st.nextAt - Date.now())} 秒后检查` : `每 ${st.interval} 秒自动更新`);
+    else if (st.running && st.auto) parts.push('点击“停止”后生成纪要');
     else if (!st.auto) parts.push('自动更新已关闭（可点击“立即更新”）');
     if (st.result && !st.upToDate && !st.running) parts.push('有新发言未纳入，可点击“立即更新”');
     if (st.model) parts.push(`模型：${st.model}`);
@@ -733,9 +734,9 @@
     if (activeTab !== 'minutes' && !force) return;
     if (!st.hasKey) { emptyMinutes('生成会议纪要需要大模型服务：请在“设置 › 会议纪要”中填写火山方舟 API Key 和模型 ID。', [['去设置', () => { openSettings(); setTimeout(() => $('#setMinKey').scrollIntoView({ block: 'center' }), 100); }]]); return; }
     if (!has) {
-      if (st.generating) emptyMinutes('正在生成第一版纪要，请稍候…');
-      else if (st.sentences < 2) emptyMinutes(st.running ? (st.cleared ? `纪要已清空，之后的发言会每 ${st.interval} 秒自动总结。` : `会议开始后，纪要会每 ${st.interval} 秒自动更新。`) : '开始翻译并进行会议后，这里会自动生成会议纪要。');
-      else emptyMinutes(st.auto && st.running ? '稍后将自动生成纪要。' : '点击“立即更新”生成纪要。');
+      if (st.generating) emptyMinutes('正在生成会议纪要，请稍候…');
+      else if (st.sentences < 2) emptyMinutes(st.running ? (st.live ? (st.cleared ? `纪要已清空，之后的发言会每 ${st.interval} 秒自动总结。` : `会议开始后，纪要会每 ${st.interval} 秒自动更新。`) : (st.cleared ? '纪要已清空：点击“停止”后，只总结清空之后的发言。' : '会议结束、点击“停止”后自动生成会议纪要。')) : '开始翻译并进行会议后，点击“停止”即可自动生成会议纪要。');
+      else emptyMinutes(st.auto && st.running ? (st.live ? '稍后将自动生成纪要。' : '会议进行中：点击“停止”后自动生成纪要，也可以点击“立即更新”先看当前进度。') : '点击“立即更新”生成纪要。');
       return;
     }
     if (minRenderedAt === st.result.createdAt) return;
@@ -841,6 +842,8 @@
     $('#curVersion').textContent = `v${state.info.version}`;
     const m = s.minutes || {};
     $('#setMinAuto').checked = m.auto !== false;
+    $('#setMinLive').checked = m.live === true;
+    $('#rowMinInterval').hidden = m.live !== true;
     $('#setMinInterval').value = m.intervalSec || 45;
     $('#setMinProvider').value = m.provider || 'ark';
     $('#setMinBase').value = m.baseUrl || '';
@@ -910,6 +913,7 @@
     };
     for (const b of $$('[data-url]')) b.onclick = () => api.openUrl(b.dataset.url);
     $('#setMinAuto').onchange = (e) => patch({ minutes: { auto: e.target.checked } });
+    $('#setMinLive').onchange = (e) => { $('#rowMinInterval').hidden = !e.target.checked; patch({ minutes: { live: e.target.checked } }); };
     $('#setMinInterval').onchange = (e) => { const v = Math.max(30, Math.min(600, +e.target.value || 45)); e.target.value = v; patch({ minutes: { intervalSec: v } }); };
     $('#setMinProvider').onchange = (e) => {
       const ark = e.target.value === 'ark';

@@ -356,9 +356,9 @@ class MinutesManager {
     const entries = this.entries();
     const cfg = this.cfg();
     return {
-      hasKey: this.hasKey(), auto: cfg.auto !== false, interval: this.interval() / 1000, running: this.running,
+      hasKey: this.hasKey(), auto: cfg.auto !== false, live: this.live(), interval: this.interval() / 1000, running: this.running,
       generating: this.generating, error: this.error, blocked: this.blocked, lastAt: this.lastAt,
-      nextAt: this.running && cfg.auto !== false ? this.nextAt : 0,
+      nextAt: this.running && this.live() ? this.nextAt : 0,
       sentences: entries.length, info: meetingInfo(entries), result: this.result,
       upToDate: this.lastSig === this.sig(entries), cleared: !!this.since,
       model: this.llm.lastModel || parseModels(cfg.model)[0] || '', switchNote: this.switchNote || '',
@@ -381,8 +381,11 @@ class MinutesManager {
     }
   }
 
+  /** 会议进行中是否定时更新（默认关闭：只在点击“停止”后生成，节省额度） */
+  live() { const c = this.cfg(); return c.auto !== false && c.live === true; }
+
   tick() {
-    if (!this.running || this.generating || this.blocked || this.cfg().auto === false || !this.hasKey()) return;
+    if (!this.running || this.generating || this.blocked || !this.live() || !this.hasKey()) return;
     if (Date.now() < this.nextAt) return;
     this.nextAt = Date.now() + this.interval();
     const entries = this.entries();

@@ -224,8 +224,10 @@
     <section>
       <h3>会议纪要</h3>
       <div class="ent-note" hidden>已登录企业账号：会议纪要使用公司提供的火山方舟服务，无需填写 API Key（模型 ID 仍按下面的顺序使用）。</div>
-      <label class="check"><input type="checkbox" id="setMinAuto"> 自动生成纪要：会议中定时更新，点击“停止”后生成最终版</label>
-      <div class="field"><label>更新间隔</label><input type="number" id="setMinInterval" min="30" max="600" step="5" style="width:90px"> 秒（默认 45，最少 30）</div>
+      <label class="check"><input type="checkbox" id="setMinAuto"> 点击“停止”后自动生成会议纪要</label>
+      <label class="check"><input type="checkbox" id="setMinLive"> 会议进行中也定时更新纪要（较费额度，默认关闭）</label>
+      <div class="field" id="rowMinInterval"><label>更新间隔</label><input type="number" id="setMinInterval" min="30" max="600" step="5" style="width:90px"> 秒（默认 45，最少 30）</div>
+      <div class="hint">会议中需要查看进度时，可以随时在“会议纪要”中点击“立即更新”。</div>
       <div class="field"><label>纪要服务</label><select id="setMinProvider"><option value="ark">火山方舟（豆包大模型）</option><option value="custom">其他 OpenAI 兼容服务</option></select></div>
       <div class="field" id="rowMinBase"><label>接口地址</label><input type="text" id="setMinBase" placeholder="https://…/v1"></div>
       <div class="field top"><label>模型 ID</label><textarea id="setMinModel" rows="6" spellcheck="false" placeholder="每行一个，按顺序使用，例如：&#10;doubao-seed-2-1-lite-260915&#10;（也可以填推理接入点 ID ep-…）"></textarea><button type="button" class="btn" id="btnListModels">获取可用模型</button></div>

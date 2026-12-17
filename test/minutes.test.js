@@ -79,7 +79,8 @@ function fakeLlm() {
 
 function manager(store, opts = {}) {
   const llm = fakeLlm();
-  const settings = { minutes: { auto: true, intervalSec: 45, lang: 'zh', model: 'm', ...opts } };
+  // 这些用例测试“会议中定时更新”（live）；默认行为另有用例
+  const settings = { minutes: { auto: true, live: true, intervalSec: 45, lang: 'zh', model: 'm', ...opts } };
   const updates = [];
   const m = new M.MinutesManager({ store, llm, getSettings: () => settings, hasKey: () => true, logger: { info() {}, warn() {} }, onUpdate: (s) => updates.push(s) });
   clearInterval(m.timer); // 测试中手动驱动
@@ -259,4 +260,24 @@ test('设置：旧版的单个默认纪要模型自动换成多模型列表，�
   assert.strictEqual(mk('doubao-seed-2-1-lite-260915'), ARK_MODELS.join('\n'));
   assert.strictEqual(mk('my-own-model'), 'my-own-model');
   assert.ok(ARK_MODELS.includes('glm-5-4-261123') && ARK_MODELS.includes('kimi-k3-1-pro-261024') && ARK_MODELS.length === 10);
+});
+
+test('默认：会议中不定时更新（节省额度），点击停止后只生成一次纪要；立即更新仍可用', async () => {
+  const list = entries(6, Date.now() - 60000);
+  const { m, llm } = manager(fakeStore(list), { live: undefined });
+  m.setRunState('running');
+  assert.strictEqual(m.status().live, false);
+  for (let i = 0; i < 5; i++) { m.nextAt = 0; m.tick(); }
+  await new Promise((r) => setImmediate(r));
+  assert.strictEqual(llm.calls.length, 0, '会议进行中不调用大模型');
+  assert.strictEqual(m.status().nextAt, 0);
+  m.updateNow();
+  await new Promise((r) => setTimeout(r, 5));
+  assert.strictEqual(llm.calls.length, 1, '手动“立即更新”仍然可用');
+  list.push(...entries(2, Date.now()).map((e, i) => ({ ...e, id: 'n' + i, src: '新发言' + i })));
+  m.setRunState('stopped');
+  await new Promise((r) => setTimeout(r, 5));
+  assert.strictEqual(llm.calls.length, 2, '停止后生成一次最终版');
+  assert.ok(m.result.final);
+  m.dispose();
 });
