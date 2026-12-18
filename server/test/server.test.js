@@ -62,6 +62,7 @@ async function setup() {
     wecom: { corpId: 'ww1', agentId: '1000002', secret: 'sec', apiBase: `http://127.0.0.1:${pw}`, loginUrl: `http://127.0.0.1:${pw}/wwlogin/sso/login` },
     volc: { apiKey: 'VOLC-KEY', appId: '', accessToken: '', astUrl: `ws://127.0.0.1:${pv}/`, resourceId: 'volc.service_type.10053' },
     ark: { apiKey: 'ARK-KEY', baseUrl: `http://127.0.0.1:${pa}/api/v3` },
+    youdao: { appKey: 'yd-key', appSecret: 'yd-secret', url: '' },
     admin: { user: 'admin', password: 'pw-123' }, allowUsers: [],
   };
   const app = createServer(cfg);
@@ -101,7 +102,7 @@ test('扫码登录 → 同传代理 → 纪要代理 → 用量统计 → 导出
     const token = poll.token;
     assert.match(token, /^tsk_/);
     const me = await (await fetch(`${s.base}/api/me`, { headers: { Authorization: `Bearer ${token}` } })).json();
-    assert.strictEqual(me.user.name, '张三'); assert.deepStrictEqual(me.services, { ast: true, llm: true });
+    assert.strictEqual(me.user.name, '张三'); assert.deepStrictEqual(me.services, { ast: true, youdao: true, llm: true });
     // 凭证在服务器上只存哈希
     assert.ok(!fs.readFileSync(path.join(s.cfg.dataDir, 'sessions.json'), 'utf8').includes(token));
 
@@ -191,3 +192,34 @@ function unzipEntry(buf, name) {
   }
   return '';
 }
+
+test('有道代理：服务器加上签名，只放行语言等参数，按人记录用量；未配置时 503', async () => {
+  const { start } = require('../../test/e2e/mock-youdao');
+  const yd = await start(0);
+  const s = await setup();
+  try {
+    s.cfg.youdao.url = `ws://127.0.0.1:${yd.port}/stream_speech_trans`;
+    const { poll } = await scanLogin(s.base);
+    const url = `${s.base.replace('http', 'ws')}/proxy/youdao?from=zh-CHS&to=ja&format=wav&channel=1&rate=16000&version=v1&appKey=hacker&sign=x`;
+    const ws = new WebSocket(url, { headers: { Authorization: `Bearer ${poll.token}` } });
+    const msgs = [];
+    ws.on('message', (d) => msgs.push(JSON.parse(String(d))));
+    await new Promise((r, j) => { ws.on('open', r); ws.on('error', j); });
+    for (let i = 0; i < 12; i++) ws.send(Buffer.alloc(6400));
+    await new Promise((r) => setTimeout(r, 300));
+    ws.send(Buffer.from('{"end": "true"}'));
+    await new Promise((r) => ws.on('close', r));
+    await new Promise((r) => setTimeout(r, 100));
+    assert.strictEqual(msgs[0].action, 'started', '签名由服务器生成并通过校验');
+    assert.ok(msgs.some((m) => m.action === 'recognition' && m.result.partial === false && m.result.tranContent === '今回は新商品を3点お持ちしました。'));
+    assert.strictEqual(yd.stats.conns[0].appKey, 'yd-key', '客户端传来的 appKey 被忽略');
+    const A = { Authorization: 'Basic ' + Buffer.from('admin:pw-123').toString('base64') };
+    const sum = await (await fetch(`${s.base}/admin/api/summary`, { headers: A })).json();
+    assert.strictEqual(sum.users.find((u) => u.userId === 'zhangsan').audioSec, 2);
+    // 未配置有道
+    s.cfg.youdao.appKey = '';
+    const bad = new WebSocket(url, { headers: { Authorization: `Bearer ${poll.token}` } });
+    const code = await new Promise((r) => { bad.on('unexpected-response', (_q, res) => r(res.statusCode)); bad.on('error', () => {}); });
+    assert.strictEqual(code, 503);
+  } finally { s.close(); yd.server.closeAllConnections && yd.server.closeAllConnections(); yd.server.close(); }
+});

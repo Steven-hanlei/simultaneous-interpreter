@@ -155,12 +155,13 @@ class SettingsStore {
   credentialHints() {
     const s = this.readSecrets();
     const mask = (k) => (!k ? '' : k.length > 8 ? `已保存（••••${k.slice(-4)}）` : '已保存');
-    return { zoomKey: mask(s.zoomKey), volcKey: mask(s.volcKey), volcAppId: s.volcAppId ? `已保存（${s.volcAppId}）` : '', volcToken: mask(s.volcToken), llmKey: mask(s.llmKey), entToken: s.entToken ? '已登录' : '' };
+    return { zoomKey: mask(s.zoomKey), volcKey: mask(s.volcKey), volcAppId: s.volcAppId ? `已保存（${s.volcAppId}）` : '', volcToken: mask(s.volcToken), youdaoAppKey: s.youdaoAppKey ? `已保存（${s.youdaoAppKey.slice(0, 6)}…）` : '', youdaoSecret: mask(s.youdaoSecret), llmKey: mask(s.llmKey), entToken: s.entToken ? '已登录' : '' };
   }
 
   apiKeyHint() {
     const h = this.credentialHints();
-    if (h.entToken && this.data.provider === 'volc') return '企业账号';
+    if (h.entToken && (this.data.provider === 'volc' || this.data.provider === 'youdao')) return '企业账号';
+    if (this.data.provider === 'youdao') return h.youdaoAppKey && h.youdaoSecret ? '已保存（有道）' : '';
     if (this.data.provider === 'volc') return h.volcKey || (h.volcAppId && h.volcToken ? '已保存（App ID + Token）' : '');
     return h.zoomKey;
   }

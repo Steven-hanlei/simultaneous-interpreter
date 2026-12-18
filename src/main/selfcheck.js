@@ -49,7 +49,7 @@ async function runSelfCheck(ctx) {
   }
 
   // ---------- 网络 ----------
-  const host = provider.id === 'volc' ? 'openspeech.bytedance.com' : 'api.zoom.us';
+  const host = { volc: 'openspeech.bytedance.com', youdao: 'openapi.youdao.com' }[provider.id] || 'api.zoom.us';
   try {
     const t0 = Date.now();
     const r = await dns.lookup(host);
@@ -75,7 +75,9 @@ async function runSelfCheck(ctx) {
   if (!provider.hasCredentials()) {
     add('服务', '凭证', 'fail', '尚未配置', provider.id === 'volc'
       ? '在火山引擎控制台开通“豆包语音 › 同声传译 2.0”，把 API Key（或旧版控制台的 App ID + Access Token）填入“设置 › 翻译服务”。'
-      : '在 zoom.ai 控制台 Configure › API Keys 创建后，填入“设置 › 翻译服务”。');
+      : provider.id === 'youdao'
+        ? '在有道智云控制台创建应用并绑定“实时语音翻译”服务，把应用 ID 和应用密钥填入“设置 › 翻译服务”。'
+        : '在 zoom.ai 控制台 Configure › API Keys 创建后，填入“设置 › 翻译服务”。');
   } else {
     add('服务', '凭证', 'pass', '已配置（加密保存）');
     if (!provider.endToEnd) {
@@ -87,7 +89,7 @@ async function runSelfCheck(ctx) {
         add('服务', '翻译服务', 'fail', classify(e).text);
       }
     }
-    add('服务', provider.id === 'volc' ? '同声传译连接' : '实时识别服务', ...(await checkRecognizer(provider)));
+    add('服务', provider.id === 'zoom' ? '实时识别服务' : '同声传译连接', ...(await checkRecognizer(provider)));
   }
 
   // ---------- 延迟（本次运行的实测数据） ----------

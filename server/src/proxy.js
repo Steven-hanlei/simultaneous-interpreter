@@ -18,19 +18,38 @@ function rawHttp(socket, status, body, extra = {}) {
   socket.destroy();
 }
 
-/** 同传 WebSocket 代理（在 http server 的 upgrade 事件里调用） */
-function astUpgrade({ req, socket, head, cfg, store, log, wss }) {
+/** 有道实时语音翻译：只放行这些参数，签名由服务器加上 */
+const YD_PARAMS = ['from', 'to', 'format', 'channel', 'rate', 'version', 'transPattern', 'streamEpType', 'noitn'];
+function youdaoTarget(req, cfg) {
+  const inQ = new URL(req.url, 'http://x').searchParams;
+  const u = new URL(cfg.youdao.url);
+  for (const k of YD_PARAMS) if (inQ.has(k)) u.searchParams.set(k, String(inQ.get(k)).slice(0, 40));
+  const salt = crypto.randomUUID(); const curtime = String(Math.floor(Date.now() / 1000));
+  u.searchParams.set('appKey', cfg.youdao.appKey); u.searchParams.set('salt', salt); u.searchParams.set('curtime', curtime); u.searchParams.set('signType', 'v4');
+  u.searchParams.set('sign', crypto.createHash('sha256').update(cfg.youdao.appKey + salt + curtime + cfg.youdao.appSecret).digest('hex'));
+  return { url: u.toString(), headers: {}, lang: `${inQ.get('from') || ''}>${inQ.get('to') || ''}` };
+}
+
+/** 同传 WebSocket 代理（在 http server 的 upgrade 事件里调用）；service：'volc' 或 'youdao' */
+function astUpgrade({ req, socket, head, cfg, store, log, wss, service = 'volc' }) {
   const auth = store.checkToken(bearer(req));
   if (!auth) return rawHttp(socket, 401, { error: { code: 'Unauthorized', message: '企业登录已过期或已被停用，请重新扫码登录' } });
   const { user } = auth;
-  const h = {
-    'X-Api-Resource-Id': cfg.volc.resourceId,
-    'X-Api-Connect-Id': String(req.headers['x-api-connect-id'] || crypto.randomUUID()).slice(0, 64),
-  };
-  if (cfg.volc.apiKey) h['X-Api-Key'] = cfg.volc.apiKey;
-  else { h['X-Api-App-Key'] = cfg.volc.appId; h['X-Api-Access-Key'] = cfg.volc.accessToken; }
+  let target;
+  if (service === 'youdao') {
+    if (!cfg.youdao.appKey || !cfg.youdao.appSecret) return rawHttp(socket, 503, { error: { code: 'NotConfigured', message: '企业服务器未配置有道实时语音翻译（YOUDAO_APP_KEY / YOUDAO_APP_SECRET）' } });
+    target = youdaoTarget(req, cfg);
+  } else {
+    const h = {
+      'X-Api-Resource-Id': cfg.volc.resourceId,
+      'X-Api-Connect-Id': String(req.headers['x-api-connect-id'] || crypto.randomUUID()).slice(0, 64),
+    };
+    if (cfg.volc.apiKey) h['X-Api-Key'] = cfg.volc.apiKey;
+    else { h['X-Api-App-Key'] = cfg.volc.appId; h['X-Api-Access-Key'] = cfg.volc.accessToken; }
+    target = { url: cfg.volc.astUrl, headers: h };
+  }
 
-  const up = new WebSocket(cfg.volc.astUrl, { headers: h, handshakeTimeout: 12000, perMessageDeflate: false });
+  const up = new WebSocket(target.url, { headers: target.headers, handshakeTimeout: 12000, perMessageDeflate: false });
   let done = false;
   socket.on('error', () => { if (!done) { done = true; up.terminate(); } });
   // 上游握手失败：把状态码和内容原样交给客户端，客户端按原来的规则提示（凭证无效、额度用完等）
@@ -51,7 +70,7 @@ function astUpgrade({ req, socket, head, cfg, store, log, wss }) {
         if (closed) return; closed = true;
         const connSec = Math.round((Date.now() - t0) / 1000);
         const audioSec = Math.round(bytes / 32000); // 16 kHz、16 bit 单声道：每秒约 32000 字节
-        store.addUsage({ kind: 'ast', userId: user.userId, connSec, audioSec });
+        store.addUsage({ kind: 'ast', userId: user.userId, connSec, audioSec, service });
       };
       client.on('message', (data, isBinary) => {
         if (isBinary) bytes += data.length;

@@ -4,6 +4,24 @@
   'use strict';
 
   const EN_EXACT = {
+    '有道智云“实时语音翻译”：先识别、再翻译，每个连接固定一个方向。': 'Youdao real-time speech translation recognizes first, then translates; each connection has one fixed direction.',
+    '手动方向（如 我方 中→日、对方 日→中）：一个连接，最省钱；中英自动：同时运行两个方向（费用约 2 倍）；': 'Manual direction (e.g. Us ZH→JA, Them JA→ZH): one connection, cheapest; ZH–EN auto: both directions at once (about 2× cost);',
+    '中日 / 中韩不支持自动识别：自动模式下按“我方 中文→外语、对方 外语→中文”固定方向。': 'ZH–JA / ZH–KO cannot auto-detect: in auto mode, Us is fixed to Chinese→foreign and Them to foreign→Chinese.',
+    '不支持热词和术语表。': 'Hot words and glossary are not supported.',
+    '有道智云（实时语音翻译）': 'Youdao (real-time speech translation)',
+    '应用 ID': 'App ID',
+    '应用密钥': 'App secret',
+    '有道智云：应用 ID（appKey）': 'Youdao: App ID (appKey)',
+    '有道智云：应用密钥': 'Youdao: App secret',
+    '打开有道智云控制台 ↗': 'Open Youdao console ↗',
+    '创建应用并绑定“实时语音翻译”服务': 'Create an app and bind the real-time speech translation service',
+    '已保存有道凭证': 'Youdao credentials saved',
+    '请填写有道应用 ID 和应用密钥': 'Please enter the Youdao app ID and app secret',
+    '已登录企业账号：火山引擎和有道由公司统一提供，下面的凭证不会被使用。': 'Signed in with a company account: Volcengine and Youdao are provided by your company; the credentials below are not used.',
+    '有道中英自动：同时运行两个方向（费用约 2 倍）。若这一路只说一种语言，建议选手动方向。': 'Youdao zh–en auto: runs both directions at once (about 2× cost). If this channel speaks only one language, choose a manual direction.',
+    '尚未配置有道凭证：请在“设置”中填写有道智云的应用 ID 和应用密钥。': 'Youdao credentials not set: enter the Youdao app ID and app secret in Settings.',
+    '公司服务器没有配置有道实时语音翻译，请联系管理员，或在设置中换用火山引擎。': 'The company server has no Youdao configuration. Contact your administrator or switch to Volcengine in Settings.',
+    '在有道智云控制台创建应用并绑定“实时语音翻译”服务，把应用 ID 和应用密钥填入“设置 › 翻译服务”。': 'Create an app in the Youdao console, bind real-time speech translation, and enter the app ID and secret in “Settings › Translation service”.',
     '点击“停止”后自动生成会议纪要': 'Generate minutes automatically after clicking “Stop”',
     '会议进行中也定时更新纪要（较费额度，默认关闭）': 'Also update minutes periodically during the meeting (uses more quota; off by default)',
     '会议中需要查看进度时，可以随时在“会议纪要”中点击“立即更新”。': 'To check progress during the meeting, click “Update now” in Minutes at any time.',
@@ -304,6 +322,9 @@
 
   /* 带变量的句子：正则 → 英文模板。{n} 会再次翻译捕获内容，{n!} 原样保留 */
   const EN_PATTERNS = [
+    [/^有道不支持中日\/中韩自动识别：这一路按 (.+) 翻译。如需其他方向，请选手动方向。$/, (m) => `Youdao cannot auto-detect zh–ja / zh–ko: this channel translates ${m[1].replace(/中/g, 'ZH').replace(/日/g, 'JA').replace(/韩/g, 'KO').replace(/英/g, 'EN')}. Choose a manual direction for other directions.`],
+    [/^有道凭证：应用 ID (.+)；应用密钥 (.+)$/, (m, tr) => `Youdao credentials: app ID ${tr(m[1])}; app secret ${tr(m[2])}`],
+    [/^有道实时语音翻译：(.+)$/, 'Youdao real-time speech translation: {1!}'],
     [/^已登录：(.+?)(?: · (.+))?$/, (m) => `Signed in: ${m[1]}${m[2] ? ` · ${m[2]}` : ''}`],
     [/^同声传译和会议纪要由公司统一提供 · 登录有效期至 (\S+)$/, 'Interpretation and minutes are provided by your company · sign-in valid until {1!}'],
     [/^(.+) · 企业账号：(.*)$/, (m, tr) => `${tr(m[1])} · Company account: ${m[2]}`],

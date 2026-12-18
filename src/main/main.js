@@ -9,6 +9,7 @@ const { Logger } = require('./logger');
 const { SettingsStore } = require('./settings');
 const { ZoomProvider } = require('./providers/zoom');
 const { VolcProvider } = require('./providers/volc');
+const { YoudaoProvider } = require('./providers/youdao');
 const { Channel } = require('./channel');
 const { TranscriptStore } = require('./store');
 const { Pipeline } = require('./pipeline');
@@ -77,7 +78,7 @@ function broadcast(channel, payload) {
 let napBlocker = null;
 let resizeJobActive = () => false;
 // 只允许打开这些网站（API 申请、更新说明）
-const ALLOWED_URLS = ['https://console.volcengine.com/', 'https://ark.volcengine.com/', 'https://www.volcengine.com/', 'https://zoom.ai/', 'https://developers.zoom.us/', 'https://github.com/'];
+const ALLOWED_URLS = ['https://console.volcengine.com/', 'https://ark.volcengine.com/', 'https://www.volcengine.com/', 'https://zoom.ai/', 'https://developers.zoom.us/', 'https://github.com/', 'https://ai.youdao.com/'];
 
 function startTranslation() {
   if (runState === 'running') return runState;
@@ -128,7 +129,7 @@ function setRunState(s) {
   logger.info('app', `运行状态：${s}`);
 }
 
-function currentProvider() { return providers[S().provider] || providers.zoom; }
+function currentProvider() { return providers[S().provider] || providers.volc; }
 
 function glossaryList() { return parseGlossary(S().glossary); }
 
@@ -160,11 +161,15 @@ function init() {
     },
   });
   providers = {
-    zoom: new ZoomProvider({ getKey: () => settings.getSecret('zoomKey'), net, logger }),
     // 已登录企业账号：连公司服务器（服务器加上火山引擎密钥）；否则用自己填写的凭证
     volc: new VolcProvider({ getCreds: () => (ent && ent.active()
       ? { enterprise: { url: ent.wsUrl(), token: ent.token(), onUnauthorized: () => ent.onUnauthorized() } }
       : { apiKey: settings.getSecret('volcKey'), appId: settings.getSecret('volcAppId'), token: settings.getSecret('volcToken') }), net, logger, appVersion: app.getVersion() }),
+    // 有道智云 · 实时语音翻译（已登录企业账号时经公司服务器）
+    youdao: new YoudaoProvider({ getCreds: () => (ent && ent.active()
+      ? { enterprise: { url: ent.url().replace(/^http/i, 'ws') + '/proxy/youdao', token: ent.token(), onUnauthorized: () => ent.onUnauthorized() } }
+      : { appKey: settings.getSecret('youdaoAppKey'), appSecret: settings.getSecret('youdaoSecret') }), net, logger }),
+    zoom: new ZoomProvider({ getKey: () => settings.getSecret('zoomKey'), net, logger }),
   };
   store = new TranscriptStore({ recordsDir: path.join(ud, 'records'), logger, getSettings: S });
   pipeline = new Pipeline({ store, getProvider: currentProvider, logger, getSettings: S });
@@ -441,7 +446,7 @@ function setupIpc() {
   ipcMain.handle('ent:logout', () => ent.logout());
   ipcMain.handle('ent:refresh', () => ent.refresh());
   ipcMain.handle('secrets:set', (_e, patch) => {
-    const allowed = ['zoomKey', 'volcKey', 'volcAppId', 'volcToken', 'llmKey'];
+    const allowed = ['zoomKey', 'volcKey', 'volcAppId', 'volcToken', 'youdaoAppKey', 'youdaoSecret', 'llmKey'];
     const clean = {};
     for (const k of allowed) if (patch && patch[k] !== undefined) clean[k] = String(patch[k] || '').trim();
     return saveSecrets(clean);

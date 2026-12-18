@@ -38,6 +38,11 @@ function load() {
       astUrl: e.VOLC_AST_URL || 'wss://openspeech.bytedance.com/api/v4/ast/v2/translate',
       resourceId: e.VOLC_RESOURCE_ID || 'volc.service_type.10053',
     },
+    youdao: {
+      appKey: e.YOUDAO_APP_KEY || '',
+      appSecret: e.YOUDAO_APP_SECRET || '',
+      url: e.YOUDAO_URL || 'wss://openapi.youdao.com/stream_speech_trans',
+    },
     ark: {
       apiKey: e.ARK_API_KEY || '',
       baseUrl: (e.ARK_BASE_URL || 'https://ark.cn-beijing.volces.com/api/v3').replace(/\/+$/, ''),

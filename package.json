@@ -1,7 +1,7 @@
 {
   "name": "meeting-interpreter",
   "productName": "会议同传",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "会议实时同声传译：中日 / 中英 / 中韩自动双向翻译，双语字幕、投屏与悬浮字幕",
   "main": "src/main/main.js",
   "author": "Meeting Interpreter",

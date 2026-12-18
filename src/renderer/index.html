@@ -195,7 +195,7 @@
     </section>
     <section>
       <h3>翻译服务</h3>
-      <div class="ent-note" hidden>已登录企业账号：同声传译使用公司提供的火山引擎服务，下面的凭证不会被使用。</div>
+      <div class="ent-note" hidden>已登录企业账号：火山引擎和有道由公司统一提供，下面的凭证不会被使用。</div>
       <div class="field"><label>服务</label><select id="setProvider"></select></div>
       <div id="provZoom" class="prov">
         <div class="field"><label>API Key</label>
@@ -218,6 +218,17 @@
         <div class="hint">在火山引擎控制台开通“豆包语音 › 同声传译 2.0”（资源 volc.service_type.10053）。端到端边听边译，延迟更低。<br>
           中英自动：服务端原生自动双向；手动方向（如 我方 中→日、对方 日→中）最省钱、最准；
           <b>中日 / 中韩自动：同时运行两个方向，按每句检测到的语种采用结果，费用约为 2 倍。</b></div>
+      </div>
+      <div id="provYoudao" class="prov" hidden>
+        <div class="field"><label>应用 ID</label><input type="text" id="setYoudaoKey" placeholder="有道智云：应用 ID（appKey）" autocomplete="off"></div>
+        <div class="field"><label>应用密钥</label><input type="password" id="setYoudaoSecret" placeholder="有道智云：应用密钥" autocomplete="off">
+          <button type="button" class="btn" id="btnSaveYoudao">保存</button>
+        </div>
+        <div class="field apply"><label></label><button type="button" class="btn link" data-url="https://ai.youdao.com/console/">打开有道智云控制台 ↗</button><span class="hint">创建应用并绑定“实时语音翻译”服务</span></div>
+        <div class="hint" id="youdaoHint"></div>
+        <div class="hint">有道智云“实时语音翻译”：先识别、再翻译，每个连接固定一个方向。<br>
+          手动方向（如 我方 中→日、对方 日→中）：一个连接，最省钱；中英自动：同时运行两个方向（费用约 2 倍）；
+          <b>中日 / 中韩不支持自动识别：自动模式下按“我方 中文→外语、对方 外语→中文”固定方向。</b>不支持热词和术语表。</div>
       </div>
       <div class="hint">各服务的凭证均使用系统钥匙串加密保存，不会写入日志或导出文件。切换服务时字幕和历史记录保留。</div>
     </section>

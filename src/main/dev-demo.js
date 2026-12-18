@@ -334,12 +334,13 @@ function settingsMinutesShot({ mainWin }) {
     await wait(1500);
     await js("document.querySelector('#btnSettings').click()");
     await wait(600);
+    if (process.env.MI_SCROLL) { await js(`document.querySelector(${JSON.stringify(process.env.MI_SCROLL)}).scrollIntoView({block:'center'})`); await wait(600); } else {
     await js("document.querySelector('#setMinModel').scrollIntoView({block:'center'}); document.querySelector('#btnListModels').click()");
     await wait(1500);
     await js("[...document.querySelectorAll('#modelList .chip')].find(b => /glm/.test(b.textContent)).click()");
     await wait(500);
     await js("document.querySelector('#btnTestMin').click()");
-    await wait(2500);
+    await wait(2500); }
     const img = await mainWin.webContents.capturePage();
     require('fs').writeFileSync(require('path').join(process.env.MI_SHOT || '/tmp', `settings-min-${process.env.MI_LANG || ''}.png`), img.toPNG());
     console.log('SETSHOT ' + JSON.stringify(await js("({models: document.querySelector('#setMinModel').value, hint: document.querySelector('#minHint').textContent})")));

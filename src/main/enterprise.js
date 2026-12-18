@@ -83,7 +83,7 @@ class Enterprise {
       const j = p && p.j;
       if (j && j.status === 'done') {
         this.o.settings.setSecrets({ entToken: j.token });
-        this.o.settings.update({ enterprise: { user: j.user, expiresAt: j.expiresAt }, provider: 'volc' });
+        this.o.settings.update({ enterprise: { user: j.user, expiresAt: j.expiresAt }, provider: this.S().provider === 'zoom' ? 'volc' : this.S().provider });
         this.status = 'idle'; this.message = '';
         this.o.logger.info('enterprise', `企业账号已登录：${j.user.name}（${j.user.userId}）`);
         this.changed();

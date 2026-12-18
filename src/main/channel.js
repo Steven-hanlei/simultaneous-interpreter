@@ -129,6 +129,7 @@ class Channel extends EventEmitter {
       candidates: spec.candidates,
       pair: spec.pair,
       direction: spec.direction,
+      channel: this.id,
       vocabulary: this.vocabulary || [],
       glossary: this.glossary || [],
     });
@@ -149,7 +150,9 @@ class Channel extends EventEmitter {
       this.emit('service', { asr: 'ok' });
       const q = this.queue; this.queue = [];
       for (const f of q) this.sendFrame(s, f);
-      this.rotateTimer = setTimeout(() => { if (current() && this.running) this.openSession('rotate'); }, ROTATE_MS);
+      // 定期换新连接；服务对单个连接时长有限制时（如有道 1 小时）提前换
+      const rot = Math.min(ROTATE_MS, this.getProvider().maxSessionMs || Infinity);
+      this.rotateTimer = setTimeout(() => { if (current() && this.running) this.openSession('rotate'); }, rot);
     });
     s.on('speech', (e) => { if (current() && e.started) this.lastVoiceAt = Date.now(); });
     s.on('delta', (e) => {

@@ -134,7 +134,7 @@ function createServer(cfg = load()) {
         const a = store.checkToken(bearer(req));
         if (!a) return json(res, 401, { error: { code: 'Unauthorized', message: '企业登录已过期或已被停用，请重新扫码登录' } });
         return json(res, 200, { user: { userId: a.user.userId, name: a.user.name, department: a.user.department || '' }, expiresAt: a.session.expiresAt,
-          services: { ast: !!(cfg.volc.apiKey || (cfg.volc.appId && cfg.volc.accessToken)), llm: !!cfg.ark.apiKey } });
+          services: { ast: !!(cfg.volc.apiKey || (cfg.volc.appId && cfg.volc.accessToken)), youdao: !!(cfg.youdao.appKey && cfg.youdao.appSecret), llm: !!cfg.ark.apiKey } });
       }
       if (p === '/auth/logout' && req.method === 'POST') { const t = bearer(req); if (t) store.revokeToken(t); return json(res, 200, { ok: true }); }
 
@@ -188,6 +188,7 @@ function createServer(cfg = load()) {
   server.on('upgrade', (req, socket, head) => {
     const p = new URL(req.url, 'http://x').pathname;
     if (p === '/proxy/ast') return astUpgrade({ req, socket, head, cfg, store, log, wss });
+    if (p === '/proxy/youdao') return astUpgrade({ req, socket, head, cfg, store, log, wss, service: 'youdao' });
     socket.destroy();
   });
 

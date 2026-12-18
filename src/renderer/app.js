@@ -146,7 +146,7 @@
   function providerInfo() { return state.info.providers.find((p) => p.id === S().provider) || state.info.providers[0]; }
   function renderProvider() {
     const e = state.ent;
-    $('#stProvider').textContent = e && e.loggedIn && S().provider === 'volc' ? `${providerInfo().name} · 企业账号：${(e.user && e.user.name) || ''}` : providerInfo().name;
+    $('#stProvider').textContent = e && e.loggedIn && S().provider !== 'zoom' ? `${providerInfo().name} · 企业账号：${(e.user && e.user.name) || ''}` : providerInfo().name;
     for (const id of ['self', 'peer']) renderModeHint(id);
   }
   function renderModeHint(id) {
@@ -157,6 +157,10 @@
     let text = '';
     if (S().provider === 'volc' && (c.direction || 'auto') === 'auto' && c.pair !== 'zh-en') {
       text = '火山同传不支持中日/中韩自动切换：将同时运行两个方向（费用约 2 倍）。若这一路只说一种语言，建议选手动方向。';
+    } else if (S().provider === 'youdao' && (c.direction || 'auto') === 'auto') {
+      const [a, b] = c.pair.split('-'); const N = { zh: '中', ja: '日', ko: '韩', en: '英' };
+      text = c.pair === 'zh-en' ? '有道中英自动：同时运行两个方向（费用约 2 倍）。若这一路只说一种语言，建议选手动方向。'
+        : `有道不支持中日/中韩自动识别：这一路按 ${id === 'peer' ? `${N[b]}→${N[a]}` : `${N[a]}→${N[b]}`} 翻译。如需其他方向，请选手动方向。`;
     }
     h.textContent = text; h.hidden = !text;
   }
@@ -367,8 +371,8 @@
   // ---------- 运行控制 ----------
   async function start() {
     const ent = state.ent || {};
-    if (ent.loggedIn && S().provider === 'volc') { /* 企业账号：由公司服务器提供凭证 */ }
-    else if (ent.configured && !ent.loggedIn && S().provider === 'volc' && !state.keyHint) { toast('请先用企业微信扫码登录'); entLogin(); return; }
+    if (ent.loggedIn && S().provider !== 'zoom') { /* 企业账号：由公司服务器提供凭证 */ }
+    else if (ent.configured && !ent.loggedIn && S().provider !== 'zoom' && !state.keyHint) { toast('请先用企业微信扫码登录'); entLogin(); return; }
     else if (!state.keyHint) { toast(`请先在“设置”中填写 ${providerInfo().name} 的凭证`); openSettings(); return; }
     if (!S().channels.self.enabled && !S().channels.peer.enabled) { toast('“我方”和“对方”都已关闭，请至少开启一路'); return; }
     state.runState = await api.start();
@@ -859,11 +863,13 @@
     const h = state.hints || {};
     $('#keyHint').textContent = `Zoom API Key：${h.zoomKey || '未配置'}`;
     $('#volcHint').textContent = `火山凭证：API Key ${h.volcKey || '未配置'}；App ID ${h.volcAppId || '未配置'}；Access Token ${h.volcToken || '未配置'}`;
+    $('#youdaoHint').textContent = `有道凭证：应用 ID ${h.youdaoAppKey || '未配置'}；应用密钥 ${h.youdaoSecret || '未配置'}`;
     $('#minHint').textContent = `纪要 API Key：${h.llmKey || '未配置'}`;
   }
   function showProviderFields() {
     $('#provZoom').hidden = $('#setProvider').value !== 'zoom';
     $('#provVolc').hidden = $('#setProvider').value !== 'volc';
+    $('#provYoudao').hidden = $('#setProvider').value !== 'youdao';
   }
   async function saveSecrets(patch) {
     const r = await api.setSecrets(patch);
@@ -879,6 +885,16 @@
       if (!k) { toast('请先粘贴 API Key'); return; }
       await saveSecrets({ zoomKey: k });
       $('#setKey').value = '';
+    };
+    $('#btnSaveYoudao').onclick = async () => {
+      const patch = {};
+      const k = $('#setYoudaoKey').value.trim(); const sc = $('#setYoudaoSecret').value.trim();
+      if (k) patch.youdaoAppKey = k;
+      if (sc) patch.youdaoSecret = sc;
+      if (!Object.keys(patch).length) { toast('请填写有道应用 ID 和应用密钥'); return; }
+      await saveSecrets(patch);
+      $('#setYoudaoKey').value = ''; $('#setYoudaoSecret').value = '';
+      toast('已保存有道凭证');
     };
     $('#btnSaveVolc').onclick = async () => {
       const patch = {};
