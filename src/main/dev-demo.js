@@ -387,3 +387,27 @@ function entCheck({ mainWin }) {
   });
 }
 module.exports.entCheck = entCheck;
+
+/* MI_FLOAT=1：打开悬浮字幕 → 检查按钮 → 主界面按钮 → 关闭按钮 */
+function floatCheck({ mainWin }) {
+  mainWin.webContents.once('did-finish-load', async () => {
+    const { BrowserWindow } = require('electron');
+    const js = (w, c) => w.webContents.executeJavaScript(c);
+    await wait(1200);
+    await js(mainWin, "document.querySelector('#btnFloat').click()");
+    await wait(1500);
+    const fw = BrowserWindow.getAllWindows().find((w) => w !== mainWin && /subtitle\.html/.test(w.webContents.getURL()));
+    const btns = await js(fw, "[...document.querySelectorAll('.bar button')].map(b => ({ id: b.id, hidden: b.hidden, op: getComputedStyle(b).opacity, text: b.textContent }))");
+    const img = await fw.webContents.capturePage();
+    require('fs').writeFileSync(require('path').join(process.env.MI_SHOT || '/tmp', 'float.png'), img.toPNG());
+    mainWin.hide();
+    await js(fw, "document.querySelector('#main').click()");
+    await wait(600);
+    const mainBack = mainWin.isVisible();
+    await js(fw, "document.querySelector('#close').click()");
+    await wait(800);
+    console.log('FLOAT ' + JSON.stringify({ btns, mainBack, floatClosed: fw.isDestroyed(), mainStill: !mainWin.isDestroyed() && mainWin.isVisible() }));
+    require('electron').app.quit();
+  });
+}
+module.exports.floatCheck = floatCheck;

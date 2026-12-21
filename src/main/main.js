@@ -292,10 +292,27 @@ function toggleFloat(force) {
     // 悬浮字幕不允许最大化 / 全屏：macOS 双击可拖动区域会触发“缩放”，曾导致窗口铺满屏幕且无法关闭
     maximizable: false, fullscreenable: false, minimizable: false,
     hasShadow: false, focusable: true, minWidth: 360, minHeight: 90, icon: ICON, title: tr('悬浮字幕'),
+    // macOS：用 panel 类型浮在全屏应用之上、出现在所有桌面。
+    // 不能用 setVisibleOnAllWorkspaces(visibleOnFullScreen)：它会把整个应用切换成“后台辅助程序”，
+    // 导致程序坞图标、菜单栏和主窗口一起消失，“强制退出”列表里也找不到（v1.5.0 及以前的问题）
+    ...(process.platform === 'darwin' ? { type: 'panel' } : {}),
     webPreferences: { preload: path.join(__dirname, '..', 'preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false },
   });
   floatWin.setAlwaysOnTop(true, 'screen-saver');
-  floatWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  if (process.platform === 'darwin') {
+    if (app.dock) app.dock.show();
+  } else {
+    floatWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  }
+  // 右键菜单：关闭悬浮字幕 / 打开主界面 / 退出
+  floatWin.webContents.on('context-menu', () => {
+    Menu.buildFromTemplate([
+      { label: tr('关闭悬浮字幕'), click: () => toggleFloat(false) },
+      { label: tr('打开主界面'), click: () => showMain() },
+      { type: 'separator' },
+      { label: tr('退出同声传译'), click: () => quitApp() },
+    ]).popup({ window: floatWin });
+  });
   floatWin.loadFile(path.join(RENDERER, 'subtitle.html'), { query: { mode: 'float' } });
   let lastGood = b;
   const guard = () => {
@@ -501,6 +518,7 @@ function setupIpc() {
   ipcMain.handle('window:projector', (_e, v, displayId) => toggleProjector(v, displayId));
   ipcMain.handle('window:state', () => windowState());
   ipcMain.handle('window:closeSelf', (e) => { const w = BrowserWindow.fromWebContents(e.sender); if (w && w !== mainWin) w.close(); });
+  ipcMain.handle('window:showMain', () => { showMain(); return true; });
   ipcMain.handle('window:fullscreenSelf', (e, v) => { const w = BrowserWindow.fromWebContents(e.sender); if (w) w.setFullScreen(typeof v === 'boolean' ? v : !w.isFullScreen()); });
   // 悬浮字幕缩放：跟随鼠标位置调整窗口（透明窗口在 Windows 上没有可拖动的系统边框）
   let resizeJob = null;
@@ -670,6 +688,7 @@ app.whenReady().then(() => {
   if (process.env.MI_PERSIST) require('./dev-demo').persistCheck({ store, mainWin });
   if (process.env.MI_SETSHOT) require('./dev-demo').settingsMinutesShot({ store, mainWin });
   if (process.env.MI_ENT) require('./dev-demo').entCheck({ store, mainWin });
+  if (process.env.MI_FLOAT) require('./dev-demo').floatCheck({ store, mainWin });
   if (process.env.MI_DUAL) require('./dev-demo').dualCheck({ store, mainWin });
 });
 

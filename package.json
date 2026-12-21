@@ -1,7 +1,7 @@
 {
   "name": "meeting-interpreter",
   "productName": "会议同传",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "会议实时同声传译：中日 / 中英 / 中韩自动双向翻译，双语字幕、投屏与悬浮字幕",
   "main": "src/main/main.js",
   "author": "Meeting Interpreter",
@@ -68,7 +68,9 @@
       "extendInfo": {
         "NSMicrophoneUsageDescription": "会议同传需要使用麦克风采集我方或会议室的讲话并实时翻译。",
         "NSAudioCaptureUsageDescription": "会议同传需要采集电脑播放的会议声音（对方讲话）并实时翻译。",
-        "NSScreenCaptureUsageDescription": "macOS 14.2 以下需要“屏幕录制”权限才能采集系统声音，本软件不会录制或上传屏幕画面。"
+        "NSScreenCaptureUsageDescription": "macOS 14.2 以下需要“屏幕录制”权限才能采集系统声音，本软件不会录制或上传屏幕画面。",
+        "CFBundleDisplayName": "同声传译",
+        "CFBundleName": "同声传译"
       }
     },
     "dmg": {

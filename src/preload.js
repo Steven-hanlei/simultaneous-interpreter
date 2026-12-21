@@ -29,6 +29,7 @@ contextBridge.exposeInMainWorld('api', {
   toggleProjector: (v, displayId) => ipcRenderer.invoke('window:projector', v, displayId),
   windowState: () => ipcRenderer.invoke('window:state'),
   closeSelf: () => ipcRenderer.invoke('window:closeSelf'),
+  showMain: () => ipcRenderer.invoke('window:showMain'),
   fullscreenSelf: (v) => ipcRenderer.invoke('window:fullscreenSelf', v),
   resizeStart: (edge) => ipcRenderer.send('window:resizeStart', edge),
   resizeEnd: () => ipcRenderer.send('window:resizeEnd'),

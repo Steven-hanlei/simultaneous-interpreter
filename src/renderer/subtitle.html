@@ -28,10 +28,12 @@
   .wrap:hover .bar, body.projector .bar { opacity: 1; }
   /* 悬浮字幕：关闭按钮始终可见（鼠标不在窗口上时半透明），避免找不到关闭入口 */
   body.float .bar { opacity: 1; }
-  body.float .bar button:not(#close) { opacity: 0; transition: opacity .2s; }
+  body.float .bar button:not(#close):not(#main) { opacity: 0; transition: opacity .2s; }
   body.float .wrap:hover .bar button { opacity: 1; }
-  body.float #close { opacity: .55; }
-  body.float .wrap:hover #close, body.float #close:hover { opacity: 1; background: rgba(255,80,80,.55); }
+  body.float #close, body.float #main { opacity: 1; background: rgba(0,0,0,.55); box-shadow: 0 0 0 1px rgba(255,255,255,.25); }
+  body.float #close:hover { background: rgba(230,60,60,.9); }
+  body.float #main:hover { background: rgba(43,179,163,.9); }
+  body.float .bar { padding: 8px 10px 0; }
   body.projector .bar { opacity: 0; } body.projector .wrap:hover .bar { opacity: .8; }
   .bar button { background: rgba(255,255,255,.12); color: #fff; border: 0; border-radius: 6px; padding: 3px 9px; cursor: pointer; font-size: 13px; }
   .list { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; padding: 10px 22px 14px; }
@@ -64,7 +66,8 @@
   <div class="bar">
     <button id="down" title="缩小">A−</button><button id="up" title="放大">A＋</button>
     <button id="fs" title="全屏（双击也可）" hidden>全屏</button>
-    <button id="close" title="关闭（Esc）">✕</button>
+    <button id="main" title="打开主界面" hidden>主界面</button>
+    <button id="close" title="关闭悬浮字幕（Esc；也可以右键）">✕</button>
   </div>
   <div class="list" id="list"><div class="idle" id="idle">等待字幕…</div></div>
 </div>

@@ -79,6 +79,7 @@
   document.getElementById('up').onclick = () => step(2);
   document.getElementById('down').onclick = () => step(-2);
   document.getElementById('close').onclick = () => api.closeSelf();
+  if (mode === 'float') { const m = document.getElementById('main'); m.hidden = false; m.onclick = () => api.showMain(); }
   // Esc / Ctrl+W / ⌘W 关闭悬浮字幕；悬浮字幕里双击不做任何事（避免 macOS 把窗口放大铺满）
   if (mode === 'float') {
     document.addEventListener('keydown', (e) => {

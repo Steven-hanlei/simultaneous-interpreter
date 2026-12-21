@@ -4,6 +4,11 @@
   'use strict';
 
   const EN_EXACT = {
+    '关闭悬浮字幕': 'Close floating subtitles',
+    '打开主界面': 'Open main window',
+    '退出同声传译': 'Quit',
+    '主界面': 'Main window',
+    '关闭悬浮字幕（Esc；也可以右键）': 'Close floating subtitles (Esc, or right-click)',
     '有道智云“实时语音翻译”：先识别、再翻译，每个连接固定一个方向。': 'Youdao real-time speech translation recognizes first, then translates; each connection has one fixed direction.',
     '手动方向（如 我方 中→日、对方 日→中）：一个连接，最省钱；中英自动：同时运行两个方向（费用约 2 倍）；': 'Manual direction (e.g. Us ZH→JA, Them JA→ZH): one connection, cheapest; ZH–EN auto: both directions at once (about 2× cost);',
     '中日 / 中韩不支持自动识别：自动模式下按“我方 中文→外语、对方 外语→中文”固定方向。': 'ZH–JA / ZH–KO cannot auto-detect: in auto mode, Us is fixed to Chinese→foreign and Them to foreign→Chinese.',
